@@ -11,8 +11,8 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=1">
-    <script type="module" src="./assets/js/app.js?v=1"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=2">
+    <script type="module" src="./assets/js/app.js?v=2"></script>
 </head>
 <body>
 
@@ -62,11 +62,25 @@
             <p class="muted">Leva menos de um minuto.</p>
         </header>
         <form class="form" id="form-cadastro" novalidate>
+            <div class="foto-campo">
+                <label class="foto-escolher" for="cad-foto">
+                    <img class="foto-previa" id="cad-foto-previa" alt="" hidden>
+                    <span class="foto-vazia" id="cad-foto-vazia"><i class="fa-solid fa-camera"></i></span>
+                    <span class="foto-txt">Foto de perfil <small class="muted">(opcional)</small></span>
+                </label>
+                <input type="file" id="cad-foto" accept="image/*" hidden>
+            </div>
             <label>Nome
                 <input type="text" id="cad-nome" autocomplete="name" maxlength="60" required>
             </label>
             <label>E-mail
                 <input type="email" id="cad-email" autocomplete="email" inputmode="email" required>
+            </label>
+            <label>WhatsApp
+                <input type="tel" id="cad-whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="(32) 99999-9999" maxlength="15" required>
+            </label>
+            <label>Data de nascimento
+                <input type="date" id="cad-nascimento" autocomplete="bday" min="1900-01-01" required>
             </label>
             <label>Senha <small class="muted">(mínimo 8 caracteres, com letras e números)</small>
                 <span class="senha">
@@ -129,16 +143,54 @@
     </div>
 </main>
 
+<!-- ===== Perfil: completar (Google/Apple) e editar ===== -->
+<main class="tela tela-auth" id="tela-perfil" hidden>
+    <div class="auth-caixa">
+        <header class="auth-topo">
+            <h1 id="perfil-titulo">Complete o seu perfil</h1>
+            <p class="muted" id="perfil-sub">Só falta isso para começar a treinar com o Vandinho.</p>
+        </header>
+        <form class="form" id="form-perfil" novalidate>
+            <div class="foto-campo">
+                <label class="foto-escolher foto-grande" for="perfil-foto">
+                    <img class="foto-previa" id="perfil-foto-previa" alt="" hidden>
+                    <span class="foto-vazia" id="perfil-foto-vazia"><i class="fa-solid fa-camera"></i></span>
+                    <span class="foto-txt" id="perfil-foto-txt">Escolher foto</span>
+                </label>
+                <input type="file" id="perfil-foto" accept="image/*" hidden>
+                <button type="button" class="link foto-remover" id="perfil-foto-remover" hidden>Remover foto</button>
+            </div>
+            <label>Nome
+                <input type="text" id="perfil-nome" autocomplete="name" maxlength="60" required>
+            </label>
+            <label>E-mail
+                <input type="email" id="perfil-email" readonly>
+            </label>
+            <label>WhatsApp
+                <input type="tel" id="perfil-whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="(32) 99999-9999" maxlength="15" required>
+            </label>
+            <label>Data de nascimento
+                <input type="date" id="perfil-nascimento" autocomplete="bday" min="1900-01-01" required>
+            </label>
+            <p class="msg" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primario"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+            <button type="button" class="btn btn-secundario" id="perfil-voltar" hidden><i class="fa-solid fa-arrow-left"></i> Voltar</button>
+        </form>
+        <p class="auth-rodape"><button type="button" class="link" data-sair>Sair</button></p>
+    </div>
+</main>
+
 <!-- ===== App: Vandinho ao vivo ===== -->
 <div class="tela" id="tela-app" hidden>
     <header class="topo">
         <img class="topo-logo" src="./assets/img/vandinho.svg" alt="" width="40" height="40">
         <div class="topo-txt"><strong>Vandinho</strong><small>o seu personal</small></div>
         <button type="button" class="topo-usuario" id="menu-usuario" aria-haspopup="true" aria-expanded="false">
-            <span id="usuario-inicial">?</span>
+            <img id="usuario-foto" alt="" hidden><span id="usuario-inicial">?</span>
         </button>
         <div class="menu" id="menu" hidden>
             <p><strong id="usuario-nome"></strong><small id="usuario-email"></small></p>
+            <button type="button" id="menu-perfil"><i class="fa-solid fa-user-pen"></i> Meu perfil</button>
             <button type="button" data-sair><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
         </div>
     </header>

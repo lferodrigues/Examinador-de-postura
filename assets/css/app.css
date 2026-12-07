@@ -89,7 +89,7 @@ button { font: inherit; }
 .topo-txt strong { font-weight: 900; font-size: 1.05rem; }
 .topo-txt small { color: var(--muted); font-size: .76rem; }
 .topo-usuario {
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; padding: 0; overflow: hidden;
     background: var(--input); color: var(--text); font-weight: 800;
 }
 .menu {
@@ -98,6 +98,7 @@ button { font: inherit; }
 }
 .menu p { margin: 0 0 10px; display: flex; flex-direction: column; }
 .menu small { color: var(--muted); font-size: .8rem; word-break: break-all; }
+.menu button + button { margin-top: 6px; }
 .menu button { width: 100%; text-align: left; background: var(--input); border: 1px solid var(--line); color: var(--text); padding: 10px 12px; border-radius: 10px; cursor: pointer; }
 .conteudo { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(110px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
 .bloco { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); padding: 18px; margin-bottom: 14px; }
@@ -278,3 +279,20 @@ button { font: inherit; }
 
 /* O Vandinho só aparece depois do login */
 body:not([data-tela="app"]) .vd-fab, body:not([data-tela="app"]) .vd-painel, body:not([data-tela="app"]) .vd-fundo { display: none !important; }
+
+/* Foto de perfil */
+#usuario-foto { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-campo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.foto-escolher { flex-direction: column !important; align-items: center; cursor: pointer; gap: 8px !important; }
+.foto-previa, .foto-vazia { width: 84px; height: 84px; border-radius: 50%; border: 2px dashed var(--line); object-fit: cover; }
+.foto-vazia { display: grid; place-items: center; font-size: 1.5rem; color: var(--muted); background: var(--input); }
+.foto-previa { border-style: solid; border-color: var(--red-2); }
+.foto-grande .foto-previa, .foto-grande .foto-vazia { width: 104px; height: 104px; }
+.foto-txt { color: var(--red-2); font-size: .88rem; }
+.foto-escolher.carregando .foto-txt::after { content: " · convertendo..."; color: var(--muted); }
+.foto-remover { font-size: .82rem; color: var(--muted); }
+.form input[type=tel], .form input[type=date] {
+    width: 100%; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--input); color: var(--text); font: inherit; font-size: 16px;
+}
+.form input[readonly] { opacity: .7; }

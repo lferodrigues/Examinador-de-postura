@@ -5,7 +5,7 @@
 // a regra com a IA (/api/vandinho, acao "regra"); se não conseguir, modo livre. O vídeo NÃO sai do celular.
 // Ao terminar a série, o resumo (só números e textos) vai para o Vandinho comentar.
 import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=1";
-import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=1";
+import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=2";
 
 // Versão fixa do MediaPipe (atualize aqui e teste antes)
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";

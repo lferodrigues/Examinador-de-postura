@@ -20,9 +20,11 @@ export const FIREBASE_CONFIG = {
 };
 
 let auth = null;
+let app = null;
+export const appFirebase = () => app;
 
 export async function iniciarFirebase() {
-    const app = initializeApp(FIREBASE_CONFIG);
+    app = initializeApp(FIREBASE_CONFIG);
     auth = getAuth(app);
     auth.languageCode = "pt-BR"; // e-mails de confirmação e de nova senha em português
     await setPersistence(auth, browserLocalPersistence).catch(() => {});

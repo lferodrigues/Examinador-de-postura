@@ -1,18 +1,25 @@
 // Entrada do app: login (e-mail e senha, Google, Apple), cadastro, recuperação de senha,
-// confirmação de e-mail e, depois do login, o Vandinho ao vivo (câmera) com o chat.
+// confirmação de e-mail, perfil (foto em WebP, WhatsApp, nascimento; Firestore usuarios/{uid})
+// e, depois do login, o Vandinho ao vivo (câmera) com o chat.
 import {
     iniciarFirebase, aoMudarUsuario, entrarComEmail, cadastrar, enviarNovaSenha, entrarComProvedor, reenviarConfirmacao,
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
-} from "./firebase.js?v=1";
-import { iniciarVandinho, limparVandinho } from "./vandinho.js?v=1";
-import { configurarPostura, pararPostura } from "./postura.js?v=1";
+} from "./firebase.js?v=2";
+import { iniciarVandinho, limparVandinho } from "./vandinho.js?v=2";
+import { configurarPostura, pararPostura } from "./postura.js?v=2";
+import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl } from "./perfil.js?v=1";
+import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=1";
 
 const $ = (id) => document.getElementById(id);
-const TELAS = ["carregando", "login", "cadastro", "recuperar", "verificar", "app"];
+const TELAS = ["carregando", "login", "cadastro", "recuperar", "verificar", "perfil", "app"];
 const ROTAS_SEM_LOGIN = { "#/cadastro": "cadastro", "#/recuperar": "recuperar" };
 
 let usuario = null;
 let appMontado = false;
+let perfil = null;          // documento usuarios/{uid}
+let fotoCadastro = null;    // arquivo escolhido no cadastro (convertido depois que a conta existe)
+let fotoPerfil;             // tela de perfil: undefined = sem mudança, null = remover, string = nova foto WebP
+let cadastroPendente = null; // dados do cadastro esperando a conta ser criada
 
 /* =================== Telas =================== */
 
@@ -93,13 +100,21 @@ function ligarFormularios() {
         const nome = $("cad-nome").value.trim().replace(/\s+/g, " ");
         const email = $("cad-email").value.trim();
         const senha = $("cad-senha").value, senha2 = $("cad-senha2").value;
+        const whatsapp = normalizarWhatsapp($("cad-whatsapp").value);
+        const nascimento = $("cad-nascimento").value;
         if (nome.length < 2) return mensagem(f, "Digite o seu nome.");
         if (!emailValido(email)) return mensagem(f, "Digite um e-mail válido.");
+        if (!whatsapp) return mensagem(f, "Digite um WhatsApp válido, com DDD. Ex.: (32) 99999-9999.");
+        const errNasc = validarNascimento(nascimento);
+        if (errNasc) return mensagem(f, errNasc);
         if (senha.length < 8 || !/[a-zA-Z]/.test(senha) || !/\d/.test(senha)) return mensagem(f, "A senha precisa ter pelo menos 8 caracteres, com letras e números.");
         if (senha !== senha2) return mensagem(f, "As senhas não são iguais.");
         if (!$("cad-aceite").checked) return mensagem(f, "Marque que você entendeu o aviso para continuar.");
-        try { await ocupado(f.querySelector("[type=submit]"), () => cadastrar(nome, email, senha)); }
-        catch (err) { mensagem(f, mensagemDeErro(err)); }
+        cadastroPendente = { nome, whatsapp, nascimento, arquivo: fotoCadastro };
+        try {
+            const user = await ocupado(f.querySelector("[type=submit]"), () => cadastrar(nome, email, senha));
+            await gravarCadastro(user);
+        } catch (err) { cadastroPendente = null; mensagem(f, mensagemDeErro(err)); }
     });
 
     $("form-recuperar").addEventListener("submit", async (e) => {
@@ -129,7 +144,7 @@ function ligarFormularios() {
         try {
             const u = await ocupado(e.currentTarget, recarregarUsuario);
             if (precisaConfirmarEmail(u)) { caixa.className = "msg erro"; caixa.textContent = "Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo."; caixa.hidden = false; }
-            else entrarNoApp(u);
+            else await abrirConta(u);
         } catch (err) { caixa.className = "msg erro"; caixa.textContent = mensagemDeErro(err); caixa.hidden = false; }
     });
 
@@ -142,6 +157,53 @@ function ligarFormularios() {
             esperaReenvio = Date.now() + 60000;
             caixa.className = "msg ok"; caixa.textContent = "E-mail enviado de novo."; caixa.hidden = false;
         } catch (err) { caixa.className = "msg erro"; caixa.textContent = mensagemDeErro(err); caixa.hidden = false; }
+    });
+
+    // Foto no cadastro: só mostra a prévia (converte para WebP depois que a conta existe)
+    $("cad-foto").addEventListener("change", () => {
+        const arq = $("cad-foto").files[0];
+        if (!arq) return;
+        if (!/^image\//.test(arq.type)) return mensagem($("form-cadastro"), "Escolha um arquivo de imagem.");
+        fotoCadastro = arq;
+        $("cad-foto-previa").src = URL.createObjectURL(arq);
+        $("cad-foto-previa").hidden = false;
+        $("cad-foto-vazia").hidden = true;
+    });
+    ["cad-whatsapp", "perfil-whatsapp"].forEach((id) => $(id).addEventListener("input", (e) => { e.target.value = mascararWhatsapp(e.target.value); }));
+    const hoje = new Date().toISOString().slice(0, 10);
+    $("cad-nascimento").max = hoje;
+    $("perfil-nascimento").max = hoje;
+
+    // Tela de perfil
+    $("perfil-foto").addEventListener("change", async () => {
+        const arq = $("perfil-foto").files[0];
+        $("perfil-foto").value = "";
+        if (!arq) return;
+        const rotulo = $("perfil-foto").previousElementSibling;
+        rotulo.classList.add("carregando");
+        try { fotoPerfil = await fotoDoArquivo(arq); mostrarFotoPerfil(fotoPerfil); }
+        catch (err) { mensagem($("form-perfil"), err.message); }
+        finally { rotulo.classList.remove("carregando"); }
+    });
+    $("perfil-foto-remover").addEventListener("click", () => { fotoPerfil = null; mostrarFotoPerfil(null); });
+    $("perfil-voltar").addEventListener("click", () => mostrar("app"));
+    $("menu-perfil").addEventListener("click", () => { $("menu").hidden = true; abrirPerfil(false); });
+    $("form-perfil").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.currentTarget;
+        const nome = $("perfil-nome").value.trim().replace(/\s+/g, " ");
+        const whatsapp = normalizarWhatsapp($("perfil-whatsapp").value);
+        const nascimento = $("perfil-nascimento").value;
+        if (nome.length < 2) return mensagem(f, "Digite o seu nome.");
+        if (!whatsapp) return mensagem(f, "Digite um WhatsApp válido, com DDD. Ex.: (32) 99999-9999.");
+        const errNasc = validarNascimento(nascimento);
+        if (errNasc) return mensagem(f, errNasc);
+        const foto = fotoPerfil === undefined ? perfil?.foto || null : fotoPerfil;
+        try {
+            perfil = await ocupado(f.querySelector("[type=submit]"), () => salvarPerfil(usuario, { nome, whatsapp, nascimento, foto }, perfil));
+            entrarNoApp(usuario);
+            aviso("Perfil salvo.");
+        } catch (err) { mensagem(f, erroDoBanco(err)); }
     });
 
     // Menu do usuário (sair)
@@ -161,10 +223,59 @@ async function sairDaConta() {
     history.replaceState(null, "", location.pathname);
 }
 
+/* =================== Perfil =================== */
+
+const erroDoBanco = (e) => (e?.code === "permission-denied"
+    ? "O banco recusou os dados. Confira os campos (e se as regras do Firestore foram publicadas)."
+    : e?.code === "unavailable" ? "Sem conexão com o banco. Confira a internet e tente de novo."
+    : e?.message || "Não consegui salvar o perfil.");
+
+// Logo depois de criar a conta com e-mail: converte a foto e grava o perfil
+async function gravarCadastro(user) {
+    const dados = cadastroPendente;
+    cadastroPendente = null;
+    if (!dados) return;
+    let foto = null;
+    if (dados.arquivo) foto = await fotoDoArquivo(dados.arquivo).catch(() => null);
+    try { perfil = await salvarPerfil(user, { nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, foto }); }
+    catch (e) { console.warn("perfil:", e); } // se falhar, a tela "Complete o seu perfil" pede de novo depois
+}
+
+function mostrarFotoPerfil(foto) {
+    $("perfil-foto-previa").hidden = !foto;
+    if (foto) $("perfil-foto-previa").src = foto;
+    $("perfil-foto-vazia").hidden = !!foto;
+    $("perfil-foto-remover").hidden = !foto;
+    $("perfil-foto-txt").textContent = foto ? "Trocar foto" : "Escolher foto";
+}
+
+// completar = true: primeiro acesso (Google/Apple ou perfil incompleto). false: "Meu perfil"
+async function abrirPerfil(completar) {
+    const u = usuario;
+    fotoPerfil = undefined;
+    $("perfil-titulo").textContent = completar ? "Complete o seu perfil" : "Meu perfil";
+    $("perfil-sub").textContent = completar ? "Só falta isso para começar a treinar com o Vandinho." : "Seus dados ficam guardados com segurança: só você vê.";
+    $("perfil-voltar").hidden = completar;
+    $("perfil-nome").value = perfil?.nome || u.displayName || "";
+    $("perfil-email").value = u.email || "";
+    $("perfil-whatsapp").value = perfil?.whatsapp ? formatarWhatsapp(perfil.whatsapp) : "";
+    $("perfil-nascimento").value = perfil?.nascimento || "";
+    mostrarFotoPerfil(perfil?.foto || null);
+    mostrar("perfil");
+    // Primeiro acesso pelo Google/Apple: já traz a foto da conta, se o provedor liberar
+    if (completar && !perfil?.foto && u.photoURL) {
+        const foto = await fotoDaUrl(u.photoURL);
+        if (foto && fotoPerfil === undefined && document.body.dataset.tela === "perfil") { fotoPerfil = foto; mostrarFotoPerfil(foto); }
+    }
+}
+
 /* =================== Depois do login =================== */
 
 function entrarNoApp(u) {
-    const nome = u.displayName || u.email?.split("@")[0] || "";
+    const nome = perfil?.nome || u.displayName || u.email?.split("@")[0] || "";
+    $("usuario-foto").hidden = !perfil?.foto;
+    if (perfil?.foto) $("usuario-foto").src = perfil.foto;
+    $("usuario-inicial").hidden = !!perfil?.foto;
     $("usuario-inicial").textContent = (nome[0] || "?").toUpperCase();
     $("usuario-nome").textContent = nome;
     $("usuario-email").textContent = u.email || "";
@@ -172,6 +283,22 @@ function entrarNoApp(u) {
     mostrar("app");
     iniciarVandinho({ nome });
     if (!appMontado) { appMontado = true; configurarPostura({ aviso }); }
+}
+
+// Depois do login (e do e-mail confirmado): carrega o perfil; se faltar algo, pede antes de entrar
+async function abrirConta(u) {
+    if (perfil && usuario?.uid === u.uid && perfilCompleto(perfil)) return entrarNoApp(u);
+    mostrar("carregando");
+    $("carregando-txt").textContent = "Carregando o seu perfil...";
+    try { perfil = await carregarPerfil(u.uid); }
+    catch (e) {
+        console.warn("perfil:", e);
+        perfil = null;
+        aviso(erroDoBanco(e));
+    }
+    if (usuario?.uid !== u.uid) return; // saiu enquanto carregava
+    if (perfilCompleto(perfil)) entrarNoApp(u);
+    else abrirPerfil(true);
 }
 
 /* =================== Início =================== */
@@ -187,15 +314,15 @@ async function iniciar() {
     }
     resultadoDoRedirecionamento().catch((e) => { const t = mensagemDeErro(e); if (t) aviso(t); });
     window.addEventListener("hashchange", rotear);
-    aoMudarUsuario((u) => {
+    aoMudarUsuario(async (u) => {
         usuario = u;
-        if (!u) { pararPostura(); rotear(); return; }
+        if (!u) { perfil = null; pararPostura(); rotear(); return; }
         if (precisaConfirmarEmail(u)) {
             $("verificar-email").textContent = u.email;
             mostrar("verificar");
             return;
         }
-        entrarNoApp(u);
+        await abrirConta(u);
     });
 }
 
