@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FIREBASE_API_KEY = "chave-firebase";
 process.env.IA_URL = "https://ia.exemplo/v1";
 process.env.IA_CHAVE = "k";
 process.env.IA_MODELO = "openai/gpt-oss-20b";
@@ -17,7 +16,7 @@ let enviadoIA = null, chamadasRegra = 0, respostaRegra = [];
 globalThis.fetch = async (url, op = {}) => {
     url = String(url);
     const json = (d, status = 200) => ({ ok: status < 300, status, json: async () => d });
-    if (url.includes("accounts:lookup?key=chave-firebase")) {
+    if (url.includes("accounts:lookup?key=AIzaSyBNke_PEIspAvpJWAfG75PQbe1ROY3iLiI")) {
         const u = usuarios[JSON.parse(op.body).idToken];
         return u ? json({ users: [u] }) : json({ error: {} }, 400);
     }

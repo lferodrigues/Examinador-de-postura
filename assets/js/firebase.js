@@ -1,21 +1,38 @@
-// Firebase (só o Authentication). A configuração vem de /api/config (variáveis da Vercel),
-// então não precisa colocar nada no código.
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+// Firebase: Authentication (e-mail e senha, Google, Apple) e Analytics.
+// A configuração abaixo é PÚBLICA (o Firebase foi feito para ela ficar no navegador); a proteção vem dos
+// "Domínios autorizados" do Authentication e, para a IA, da conferência do login em api/vandinho.js.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile,
     sendEmailVerification, sendPasswordResetEmail, signInWithPopup, signInWithRedirect, getRedirectResult,
     GoogleAuthProvider, OAuthProvider, signOut, browserLocalPersistence, setPersistence
-} from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+// Projeto Firebase: vandinho-personal-trainner-ia
+export const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBNke_PEIspAvpJWAfG75PQbe1ROY3iLiI",
+    authDomain: "vandinho-personal-trainner-ia.firebaseapp.com",
+    projectId: "vandinho-personal-trainner-ia",
+    storageBucket: "vandinho-personal-trainner-ia.firebasestorage.app",
+    messagingSenderId: "289866903816",
+    appId: "1:289866903816:web:535eca9d2b1551f9ebfcbd",
+    measurementId: "G-CYBKKGLWCX"
+};
 
 let auth = null;
 
 export async function iniciarFirebase() {
-    const r = await fetch("/api/config");
-    const cfg = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(cfg.erro || "Não consegui carregar a configuração do login.");
-    auth = getAuth(initializeApp(cfg));
+    const app = initializeApp(FIREBASE_CONFIG);
+    auth = getAuth(app);
     auth.languageCode = "pt-BR"; // e-mails de confirmação e de nova senha em português
     await setPersistence(auth, browserLocalPersistence).catch(() => {});
+    // Analytics carrega depois, sem atrasar a tela de login (e só onde o navegador permite)
+    setTimeout(async () => {
+        try {
+            const { getAnalytics, isSupported } = await import("https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js");
+            if (await isSupported()) getAnalytics(app);
+        } catch { /* sem Analytics: o app funciona igual */ }
+    }, 2000);
     return auth;
 }
 

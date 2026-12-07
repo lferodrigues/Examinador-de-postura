@@ -15,7 +15,7 @@
 // textos da série (ângulos, repetições, erros), nunca a imagem.
 //
 // Variáveis na Vercel (Settings > Environment Variables):
-//   FIREBASE_API_KEY        a mesma da tela de login (confere o token de quem chama)
+//   FIREBASE_API_KEY        opcional; padrão: a chave pública do projeto (assets/js/firebase.js)
 //   IA_URL                  https://api.groq.com/openai/v1  (qualquer API de chat compatível com a OpenAI)
 //   IA_CHAVE                chave da API (gsk_... na GroqCloud; nunca no código)
 //   IA_MODELO               openai/gpt-oss-20b  (ou openai/gpt-oss-120b)
@@ -24,6 +24,8 @@
 //   EMAILS_PERMITIDOS       opcional; só estes podem usar a IA. Ex.: "ana@gmail.com, @minhaacademia.com.br"
 import { MEDIDAS, MEDIDAS_DE_MOVIMENTO } from "../assets/js/postura-regras.js";
 
+// Chave PÚBLICA do Firebase (a mesma do navegador): serve para conferir o token de login de quem chama
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyBNke_PEIspAvpJWAfG75PQbe1ROY3iLiI";
 const MAX_HISTORICO = 10;
 const MAX_TEXTO = 1000;
 const TEMPO_IA = 25000;
@@ -37,7 +39,7 @@ const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= 
 
 // Confere o token de login no Firebase: { uid, email, nome, verificado }
 async function quemEsta(token) {
-    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + process.env.FIREBASE_API_KEY, {
+    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + FIREBASE_API_KEY, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token })
     });
     if (!r.ok) return null;
@@ -240,7 +242,6 @@ async function regraDoExercicio(exercicio, uid, res) {
 export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
-    if (!process.env.FIREBASE_API_KEY) return res.status(503).json({ erro: "Falta FIREBASE_API_KEY na Vercel." });
     if (!process.env.IA_URL || !process.env.IA_CHAVE || !process.env.IA_MODELO) {
         return res.status(503).json({ erro: "O Vandinho ainda não foi configurado (faltam IA_URL, IA_CHAVE e IA_MODELO na Vercel)." });
     }
