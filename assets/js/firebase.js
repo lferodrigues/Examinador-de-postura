@@ -9,7 +9,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 // Projeto Firebase: vandinho-personal-trainner-ia
+// databaseURL: endereço do Realtime Database (aparece no topo da página do banco no console).
+// Se o seu banco foi criado em outra região, o endereço termina em ".firebasedatabase.app": troque aqui.
 export const FIREBASE_CONFIG = {
+    databaseURL: "https://vandinho-personal-trainner-ia-default-rtdb.firebaseio.com",
     apiKey: "AIzaSyBNke_PEIspAvpJWAfG75PQbe1ROY3iLiI",
     authDomain: "vandinho-personal-trainner-ia.firebaseapp.com",
     projectId: "vandinho-personal-trainner-ia",

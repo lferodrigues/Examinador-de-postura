@@ -306,7 +306,7 @@ export function exercicioDaRegra(nome, r) {
     };
     return {
         nome, icone: "fa-wand-magic-sparkles", tipo: r.tipo === "tempo" ? "tempo" : "reps", vista: r.vista === "frontal" ? "frontal" : "lateral",
-        gerado: true, sobe, errosTexto,
+        gerado: true, sobe, errosTexto, passadas: !!r.passadas,
         dica: r.dica || "Posicione o celular para mostrar o corpo inteiro.",
         valorNome: mov ? "ângulo (" + mov.medida.replace(/_/g, " ") + ") no fim do movimento" : "",
         referencia: mov ? "posição inicial ~" + Math.round(mov.inicio) + "°, fim do movimento ~" + Math.round(mov.fim) + "°" : "",
@@ -413,6 +413,7 @@ const MAX_REPS_NO_RESUMO = 20;
 export function criarSessao(id) {
     const ex = typeof id === "object" && id ? id : EXERCICIOS[id];
     if (!ex) throw new Error("Exercício desconhecido: " + id);
+    if (typeof id === "object") id = id.chave || ""; // textos dos erros das regras próprias
     const est = {};                    // memória do exercício (coxa em pé, tronco de referência...)
     const suave = new Suave();
     const contagem = {};               // id do erro -> quadros seguidos
@@ -643,6 +644,11 @@ export function criarSessao(id) {
         const contagemErros = {};
         reps.forEach((r) => r.erros.forEach((e) => { contagemErros[e] = (contagemErros[e] || 0) + 1; }));
         const fundos = reps.map((r) => r.fundo);
+        // Corrida: cada repetição = uma passada da perna que a câmera vê (2 passos)
+        if (ex.passadas && reps.length >= 2) {
+            const seg = (reps.reduce((s, r) => s + r.seg, 0)) || base.duracaoSeg;
+            if (seg > 0) base.passosPorMinuto = Math.round((reps.length * 2 * 60) / seg);
+        }
         return {
             ...base,
             repeticoes: reps.length,

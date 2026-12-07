@@ -137,7 +137,8 @@ button { font: inherit; }
 /* Durante a série: some com a escolha do exercício e o botão "Terminar série" fica embaixo da câmera */
 #view-postura { display: flex; flex-direction: column; }
 #view-postura[hidden] { display: none; }
-.po-rodando .po-escolha > :not(.po-botoes):not(.po-status) { display: none; }
+.po-rodando .po-escolha > :not(.po-botoes):not(.po-status):not(.po-progresso) { display: none; }
+.po-rodando #po-botoes-gravado { display: none; }
 .po-rodando .po-escolha { order: 2; }
 .po-rodando .po-palco { order: 1; }
 .po-rodando .po-resultado, .po-rodando .po-conversar, .po-rodando .po-aviso { order: 3; }
@@ -296,3 +297,69 @@ body:not([data-tela="app"]) .vd-fab, body:not([data-tela="app"]) .vd-painel, bod
     background: var(--input); color: var(--text); font: inherit; font-size: 16px;
 }
 .form input[readonly] { opacity: .7; }
+
+/* Escolha do esporte */
+.esportes-topo { margin: 6px 0 16px; }
+.esportes-topo h1 { font-size: 1.5rem; font-weight: 900; letter-spacing: -.02em; margin-bottom: 6px; }
+.esportes-topo p { margin: 0; font-size: .92rem; }
+.esportes-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+@media (min-width: 560px) { .esportes-grade { grid-template-columns: repeat(4, 1fr); } }
+.esporte {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; cursor: pointer;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--raio); padding: 14px;
+    transition: transform .12s, border-color .2s;
+}
+.esporte:hover { border-color: rgba(var(--red-2-rgb), .6); }
+.esporte:active { transform: scale(.98); }
+.esporte.ultimo { border-color: var(--red-2); box-shadow: 0 0 0 3px rgba(var(--red-rgb), .15); }
+.esporte-ico {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem;
+    background: rgba(var(--red-rgb), .15); color: var(--red-2);
+}
+.esporte strong { font-size: 1rem; }
+.esporte small { color: var(--muted); font-size: .76rem; line-height: 1.3; }
+
+/* Cabeçalho do esporte */
+.po-esporte { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.po-esporte h2 { margin: 0; font-size: 1.2rem; }
+.po-voltar { width: 44px; min-height: 44px; padding: 0; flex: none; }
+.po-esporte-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(var(--red-rgb), .15); color: var(--red-2); flex: none; }
+.po-aviso-esporte { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: .84rem; line-height: 1.4; background: rgba(250, 204, 21, .1); color: #fde68a; border: 1px solid rgba(250, 204, 21, .3); }
+.po-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--input); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+.po-modo { border: 0; background: none; color: var(--muted); padding: 10px; border-radius: 9px; font-weight: 700; cursor: pointer; }
+.po-modo[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.po-limite { flex-basis: 100%; margin: 4px 0 0; font-size: .8rem; }
+label.btn.desativado { opacity: .5; pointer-events: none; }
+#po-botoes-gravado label { flex: 1 1 auto; }
+.po-progresso { height: 6px; background: var(--input); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.po-progresso span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--red-2)); transition: width .2s; }
+.po-gravando {
+    position: absolute; top: 12px; right: 12px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .78rem; font-weight: 800;
+    padding: 6px 10px; border-radius: 99px;
+}
+.po-gravando i { color: #ef4444; animation: pulsa 1s infinite; font-size: .6rem; vertical-align: middle; }
+.po-arquivos { display: grid; gap: 8px; margin-top: 12px; }
+.po-arquivos .btn { width: 100%; }
+.po-salvo { margin: 2px 0 0; font-size: .82rem; text-align: center; }
+.po-voz { flex: 1 1 auto; }
+
+/* Player */
+.player { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .85); display: grid; place-items: center; padding: 16px; }
+.player-caixa { position: relative; width: 100%; max-width: 720px; }
+.player-caixa video { width: 100%; max-height: 80vh; border-radius: 12px; background: #000; display: block; }
+.player-caixa p { text-align: center; margin: 8px 0 0; font-size: .88rem; }
+.player-fechar { position: absolute; top: -48px; right: 0; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--card); color: var(--text); cursor: pointer; }
+
+/* Meus vídeos */
+.bloco h2 small { font-size: .78rem; font-weight: 400; }
+.meus-videos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.meus-videos li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--input); }
+.meus-videos li > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.meus-videos strong { font-size: .92rem; }
+.meus-videos small { color: var(--muted); font-size: .76rem; }
+.mv-acoes { display: flex; gap: 4px; }
+.mv-acoes button, .mv-acoes a {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    display: grid; place-items: center; cursor: pointer; text-decoration: none;
+}
+.mv-acoes [data-acao="apagar"] { color: var(--erro); }
