@@ -547,3 +547,20 @@ html { scroll-behavior: smooth; }
 .an-parq-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
 .an-parq-item:last-child { border-bottom: 0; }
 .an-parq-item .an-sim-nao .opcao span { min-height: 38px; }
+
+/* Página inicial: tabela de esportes e movimentos */
+.lp-tabela-caixa { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--raio); background: var(--card); }
+.lp-tabela { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.lp-tabela caption { text-align: left; padding: 14px 16px 10px; font-weight: 800; font-size: 1.05rem; }
+.lp-tabela th, .lp-tabela td { padding: 12px 16px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; line-height: 1.45; }
+.lp-tabela thead th { background: var(--input); font-size: .85rem; color: var(--text); }
+.lp-tabela thead th + th { text-align: center; }
+.lp-tabela tbody th { white-space: nowrap; font-weight: 700; }
+.lp-tabela tbody th i { width: 22px; color: var(--red-2); margin-right: 6px; text-align: center; }
+.lp-tabela td { color: #d1d5db; }
+.lp-tabela td strong { color: var(--text); }
+.lp-tabela tbody tr:nth-child(even) { background: rgba(255, 255, 255, .02); }
+@media (max-width: 560px) {
+    .lp-tabela tbody th { white-space: normal; }
+    .lp-tabela th, .lp-tabela td { padding: 10px 12px; }
+}
