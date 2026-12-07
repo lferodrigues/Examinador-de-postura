@@ -16,7 +16,7 @@ const MAX_HISTORICO = 10;
 let iniciado = false;
 let nomeUsuario = "";
 let historico = [];       // [{ role: "user" | "assistant", content }]
-let contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "" };
+let contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "", aprendizado: "" };
 let enviando = false;
 let el = {};
 
@@ -33,17 +33,23 @@ function salvarHistorico() {
     try { sessionStorage.setItem(chaveHistorico(), JSON.stringify(historico.slice(-30))); } catch { /* sem armazenamento */ }
 }
 
-async function chamarApi(corpo) {
+async function chamarApi(corpo, signal) {
     const user = usuarioAtual();
     if (!user) throw new Error("Faça o login de novo.");
     const r = await fetch(API, {
         method: "POST",
         headers: { Authorization: "Bearer " + (await user.getIdToken()), "Content-Type": "application/json" },
-        body: JSON.stringify(corpo)
+        body: JSON.stringify(corpo),
+        signal
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.erro || "O Vandinho não respondeu agora. Tente de novo.");
     return d;
+}
+
+// Movimento livre: a IA pesquisa o movimento na internet. -> { resumo, fontes: [{ titulo, url, site }], internet }
+export async function pesquisarMovimento(nome, esporte, signal) {
+    return chamarApi({ acao: "pesquisar", esporte, exercicio: { nome } }, signal);
 }
 
 /* =================== Montagem =================== */
@@ -142,7 +148,7 @@ export function mostrarBotao(ver) {
 export function limparVandinho() {
     try { sessionStorage.removeItem(chaveHistorico()); } catch { /* sem armazenamento */ }
     historico = [];
-    contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "" };
+    contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "", aprendizado: "" };
     if (iniciado) { fecharVandinho(); desenharLista(); definirContexto({}); }
 }
 
@@ -153,6 +159,8 @@ export function definirContexto(c) {
     // Aluno em foco (professor acompanhando) e limitações da anamnese: a IA adapta as respostas
     if ("aluno" in c) contexto.aluno = String(c.aluno || "").slice(0, 60);
     if ("limitacoes" in c) contexto.limitacoes = String(c.limitacoes || "").slice(0, 1200);
+    // Movimento livre: o que o Vandinho aprendeu na internet sobre ele
+    if ("aprendizado" in c) contexto.aprendizado = String(c.aprendizado || "").slice(0, 1500);
     if (!iniciado) return;
     const ex = contexto.exercicio;
     $("vd-contexto").hidden = !ex;
@@ -206,7 +214,7 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
     try {
         const d = await chamarApi({
             pergunta: texto, analisarSerie, esporte: contexto.esporte, exercicio: contexto.exercicio, resumo: contexto.resumo,
-            aluno: contexto.aluno || undefined, limitacoes: contexto.limitacoes || undefined,
+            aluno: contexto.aluno || undefined, limitacoes: contexto.limitacoes || undefined, aprendizado: contexto.aprendizado || undefined,
             historico: historico.slice(-MAX_HISTORICO)
         });
         pensando.remove();
@@ -227,10 +235,11 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
 
 // Regra de correção pela câmera de qualquer exercício (montada pela IA no servidor; guardada no aparelho)
 // limitacoes: texto da anamnese; com lesão, a IA monta uma regra adaptada (guardada à parte)
-export async function buscarRegra(exercicio, esporte = contexto.esporte, limitacoes = "") {
-    const chave = "vd-regra-v2-" + (esporte || "") + "-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-") + (limitacoes ? "-" + hashCurto(limitacoes) : "");
+// aprendizado: resumo do que foi pesquisado na internet (movimento livre). signal: para cortar no tempo limite.
+export async function buscarRegra(exercicio, esporte = contexto.esporte, limitacoes = "", { aprendizado = "", signal } = {}) {
+    const chave = "vd-regra-v2-" + (esporte || "") + "-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-") + (limitacoes ? "-" + hashCurto(limitacoes) : "") + (aprendizado ? "-web" + hashCurto(aprendizado) : "");
     try { const g = JSON.parse(localStorage.getItem(chave) || "null"); if (g?.movimento || g?.checagens) return g; } catch { /* sem armazenamento */ }
-    const d = await chamarApi({ acao: "regra", esporte, exercicio: { nome: exercicio.nome }, limitacoes: limitacoes || undefined });
+    const d = await chamarApi({ acao: "regra", esporte, exercicio: { nome: exercicio.nome }, limitacoes: limitacoes || undefined, aprendizado: aprendizado || undefined }, signal);
     if (!d.regra) throw new Error("Não consegui preparar a correção deste exercício.");
     try { localStorage.setItem(chave, JSON.stringify(d.regra)); } catch { /* sem armazenamento */ }
     return d.regra;

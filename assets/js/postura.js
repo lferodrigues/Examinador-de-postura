@@ -8,8 +8,9 @@
 // O MediaPipe Pose roda no próprio aparelho; para a IA vão só os números do movimento.
 import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=2";
 import { ESPORTES } from "./esportes.js?v=1";
-import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=5";
-import { gerarRelatorio } from "./relatorio.js?v=3";
+import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=6";
+import { abrirMovimentoLivre, configurarMovimentoLivre } from "./aprender.js?v=1";
+import { gerarRelatorio } from "./relatorio.js?v=4";
 import { usuarioAtual } from "./firebase.js?v=4";
 import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico, anexarPdfAoHistorico } from "./perfil.js?v=5";
 import { chaveDoMovimento, registroDoResumo, compararComAnterior, comparacaoParaIA, textoUltimoTeste } from "./historico.js?v=1";
@@ -34,7 +35,7 @@ const $ = (id) => document.getElementById(id);
 let ctx = null;          // { aviso, nome(), aluno() -> { cpf, nome, limitacoes, resumo, lesao }, professor() }
 let esporte = "musculacao";
 let modo = "aovivo";     // "aovivo" | "gravado"
-let movimento = null;    // { nome, regra?, regraFixa? } do esporte, ou { nome } digitado
+let movimento = null;    // { nome, regra?, regraFixa? } do esporte, ou { nome, digitado, aprendido: { resumo, fontes } } (movimento livre)
 let exDef = null;        // exercício em uso (objeto de postura-regras), pronto para criarSessao
 let preparando = false;
 let historicoMov = null;  // { cpf, chave, lista } últimos testes do movimento escolhido (mais antigo primeiro)
@@ -69,14 +70,7 @@ export function configurarPostura(c) {
     $("po-voz").addEventListener("click", () => { voz = !voz; gravarLocal("vd-voz", voz ? "1" : "0"); if (!voz) speechSynthesis?.cancel(); desenharVoz(); });
     $("po-conversar").addEventListener("click", () => abrirVandinho());
     $("po-voltar").addEventListener("click", () => ctx.voltar());
-    $("po-outro").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const nome = $("po-outro-nome").value.trim();
-        if (nome.length < 3) return ctx.aviso("Digite o nome do movimento.");
-        $("po-outro-nome").value = "";
-        $("po-outro-nome").blur();
-        escolherMovimento({ nome }, true);
-    });
+    configurarMovimentoLivre();
     $("po-escolhido-sair").addEventListener("click", () => escolherMovimento(ESPORTES[esporte].movimentos[0]));
     document.querySelectorAll(".po-modo").forEach((b) => b.addEventListener("click", () => trocarModo(b.dataset.modo)));
     ["po-arquivo-camera", "po-arquivo-galeria"].forEach((id) => $(id).addEventListener("change", (e) => {
@@ -126,6 +120,12 @@ export function pararPostura() {
 
 function desenharMovimentos() {
     const lista = $("po-exercicios");
+    const livre = document.createElement("button");
+    livre.type = "button";
+    livre.className = "po-ex po-ex-livre";
+    livre.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Movimento livre';
+    livre.setAttribute("aria-pressed", String(!!movimento?.digitado));
+    livre.addEventListener("click", escolherMovimentoLivre);
     lista.replaceChildren(...ESPORTES[esporte].movimentos.map((m) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -134,7 +134,26 @@ function desenharMovimentos() {
         b.setAttribute("aria-pressed", String(movimento?.nome === m.nome && !movimento?.digitado));
         b.addEventListener("click", () => escolherMovimento(m));
         return b;
-    }));
+    }), livre);
+}
+
+// Movimento livre: pop-up pergunta o exercício, a IA pesquisa na internet e aprende (até 40 s)
+async function escolherMovimentoLivre() {
+    if (rodando || contagemTimer) return ctx.aviso("Termine antes de trocar de movimento.");
+    const a = ctx.aluno?.();
+    const limitacoes = a?.lesao ? a.limitacoes : "";
+    const r = await abrirMovimentoLivre({ esporte, nomeEsporte: ESPORTES[esporte].nome, limitacoes });
+    if (!r) return;
+    movimento = { nome: r.nome, digitado: true, aprendido: { resumo: r.resumo, fontes: r.fontes, internet: r.internet } };
+    preparando = false;
+    exDef = r.regra ? exercicioDaRegra(r.nome, r.regra) : { ...EXERCICIOS.livre, nome: r.nome, chave: "livre" };
+    exDef.adaptado = !!limitacoes && !!r.regra;
+    definirContexto({ exercicio: { nome: r.nome }, resumo: null, aprendizado: r.resumo });
+    desenharMovimentos();
+    desenharEscolhido();
+    mostrarUltimoTeste();
+    estado("", "");
+    pronto();
 }
 
 // Escolhe o movimento e prepara a regra: própria, fixa do esporte, montada pela IA ou modo livre
@@ -144,7 +163,7 @@ async function escolherMovimento(m, digitado = false) {
     exDef = null;
     preparando = false;
     if (!digitado) gravarLocal("vd-mov-" + esporte, m.nome);
-    definirContexto({ exercicio: { nome: m.nome }, resumo: null });
+    definirContexto({ exercicio: { nome: m.nome }, resumo: null, aprendizado: "" });
     const id = m.regra || (m.regraFixa ? null : esporte === "musculacao" || esporte === "funcional" ? regraDoExercicio(m.nome) : "livre");
     // Aluno com lesão: a IA monta a correção adaptada à anamnese (se falhar, usa a regra padrão)
     const limitacoes = ctx.aluno?.()?.lesao ? ctx.aluno().limitacoes : "";
@@ -190,9 +209,21 @@ function desenharEscolhido() {
     $("po-escolhido").hidden = !digitado;
     if (!digitado) return;
     $("po-escolhido-nome").textContent = movimento.nome;
+    const ap = movimento.aprendido;
+    const n = ap?.fontes?.length || 0;
     $("po-escolhido-modo").textContent = preparando ? "Preparando a correção deste movimento..."
         : exDef?.tipo === "livre" ? "Modo livre: o Vandinho acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo."
+        : ap ? (ap.internet ? `Aprendido na internet${n ? ` (${n} referência${n > 1 ? "s" : ""})` : ""}: correção específica deste movimento.` : "Correção específica deste movimento, com o que o Vandinho já sabia.")
         : "Correção específica deste movimento.";
+    $("po-escolhido-fontes").replaceChildren(...(ap?.fontes || []).map((f) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.textContent = f.titulo || f.site;
+        li.append(a);
+        return li;
+    }));
+    $("po-escolhido-fontes").hidden = !n;
 }
 
 function trocarModo(m) {
@@ -590,7 +621,8 @@ async function finalizar(res, vazio) {
         nome: prof && aluno ? aluno.nome : ctx.nome(), professor: prof ? ctx.nome() : "",
         esporte: ESPORTES[esporte].nome, movimento: res.movimento, modo: res.modo, quando: res.quando,
         resumo: res.resumo, analise: res.analise, prints: res.prints, expiraEm: res.videoBlob ? res.expiraEm : null,
-        evolucao, serie, primeiroTeste, adaptadoPara: exDef?.adaptado ? aluno?.resumo : ""
+        evolucao, serie, primeiroTeste, adaptadoPara: exDef?.adaptado ? aluno?.resumo : "",
+        fontes: movimento?.aprendido?.fontes || []
     });
     const nomePdf = `vandinho-${esporte}-${new Date(res.quando).toISOString().slice(0, 10)}.pdf`;
     $("po-baixar-pdf").href = URL.createObjectURL(res.pdfBlob);

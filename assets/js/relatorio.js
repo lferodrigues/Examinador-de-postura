@@ -96,7 +96,7 @@ function evolucao(pdf, y, ev, serie, novaPaginaSe) {
     return y + 6;
 }
 
-// d: { nome, professor?, adaptadoPara?, esporte, movimento, modo, quando, resumo, analise, prints: [{ img, legenda, largura, altura }], expiraEm,
+// d: { nome, professor?, adaptadoPara?, fontes? [{ titulo, url, site }], esporte, movimento, modo, quando, resumo, analise, prints: [{ img, legenda, largura, altura }], expiraEm,
 //      evolucao (compararComAnterior), serie: [{ quando, valor }] últimos testes }
 export function gerarRelatorio(d) {
     const pdf = new PDF();
@@ -188,6 +188,16 @@ export function gerarRelatorio(d) {
             if (col === 2) { col = 0; y += linhaH + 8; linhaH = 0; }
         }
         if (col) y += linhaH + 8;
+    }
+    // Movimento livre: referências que o Vandinho pesquisou na internet
+    if (d.fontes?.length) {
+        y = novaPaginaSe(y + 4, 40 + d.fontes.length * 26);
+        pdf.texto("Referências que o Vandinho pesquisou", M, y + 12, { tamanho: 12, negrito: true, cor: TEXTO });
+        y += 22;
+        d.fontes.forEach((f, i) => {
+            y = pdf.paragrafo(`${i + 1}. ${f.titulo || f.site}`, M + 4, y, LARG - 8, { tamanho: 9.5, cor: TEXTO, entrelinha: 1.3 });
+            y = pdf.paragrafo(f.url, M + 16, y, LARG - 20, { tamanho: 8, cor: CINZA, entrelinha: 1.3 }) + 4;
+        });
     }
     rodape(pdf, aviso);
     return new Blob([pdf.gerar()], { type: "application/pdf" });
