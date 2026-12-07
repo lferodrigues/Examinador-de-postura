@@ -9,6 +9,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 - No fim, nos dois modos, o Vandinho explica **como corrigir, em texto e por voz**, e o app gera:
   - o **vídeo com as correções desenhadas**, em **480p**, que fica salvo na plataforma por **30 dias**;
   - um **PDF explicativo** com os números, os pontos de atenção, o comentário do Vandinho e **prints do vídeo** nos momentos dos erros.
+- **Histórico e evolução:** cada análise fica guardada no sistema. Na próxima vez que a pessoa fizer o mesmo movimento, o app compara com o teste anterior e mostra a evolução na tela, o Vandinho comenta o que melhorou e o que piorou, e o PDF traz a tabela **antes × agora** e o gráfico dos últimos testes.
 - O Vandinho tem uma **base de conhecimento de cada esporte** (técnica, erros comuns e regras atuais de competição) e responde dúvidas no chat.
 - **App instalável (PWA):** dá para instalar na tela inicial do celular (Android e iPhone) e do computador. Abre em tela cheia, com ícone próprio e atalhos para os esportes.
 - Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento e **foto em WebP**.
@@ -75,6 +76,17 @@ Para atualizar, edite o texto e a data em `assets/js/esportes.js`.
 
 Ao mudar um módulo, continue aumentando o `?v=` dele (em `index.html` ou nos `import`): isso vale para quem abre pelo navegador sem o app instalado.
 
+### Histórico e evolução
+
+- Ao fim de cada análise, o app grava um resumo em `usuarios/{uid}/historico`: esporte, movimento, modo, repetições, % sem erro (ou % do tempo em boa posição), amplitude média, passos por minuto e os erros com a frequência. **Não tem vídeo nem imagem**, e o resumo **não apaga depois de 30 dias** (os vídeos apagam).
+- Ao escolher um movimento já testado, aparece **"Último teste (dd/mm): ..."**.
+- No teste seguinte do mesmo movimento, o resultado mostra **Evolução desde o último teste**:
+  - cada medida antes e agora, marcada como melhorou, piorou ou igual (amplitude: depende do movimento; por exemplo, no agachamento descer mais é melhor);
+  - os erros **corrigidos**, os que **apareceram** e os que continuam, com a frequência antes e agora.
+- O **Vandinho** recebe essa comparação e começa a resposta pela evolução.
+- O **PDF** ganha a seção "Evolução desde o último teste", com a tabela e o gráfico de barras dos últimos 8 testes daquele movimento. No primeiro teste, o PDF avisa que o próximo vai mostrar a evolução.
+- A lógica fica em `assets/js/historico.js`, que não depende do Firebase e tem testes no Node.
+
 ### Desempenho
 
 O detector roda no processador do celular. Para a câmera não travar, ele roda no máximo ~30 vezes por segundo e nunca ocupa mais que ~70% do tempo, e é "aquecido" ao abrir a página. A câmera é pedida em 640 × 480.
@@ -95,6 +107,7 @@ assets/js/perfil.js         perfil, esporte e lista de vídeos no Realtime Datab
 assets/js/perfil-util.js    validação do WhatsApp e da data de nascimento
 assets/js/postura.js        câmera, vídeo gravado, MediaPipe, gravação 480p, voz, resultado e "Meus vídeos"
 assets/js/postura-regras.js regras dos movimentos (sem câmera: dá para testar no Node)
+assets/js/historico.js      resumo de cada análise para o histórico e comparação com o teste anterior
 assets/js/pdf.js            gerador de PDF mínimo (texto e imagens JPEG)
 assets/js/relatorio.js      monta o relatório da análise em PDF
 assets/js/vandinho.js       chat (botão flutuante) e busca da regra de um movimento
@@ -137,8 +150,11 @@ usuarios/{uid}/
   perfil/   nome, email, whatsapp (+55…), nascimento (AAAA-MM-DD), foto (WebP em base64), provedor, criadoEm, atualizadoEm
   esporte   último esporte escolhido (ex.: "muay-thai")
   videos/{id}/  url, pdf, esporte, movimento, modo ("gravado" ou "aovivo"), duracaoSeg, repeticoes, analise, criadoEm, expiraEm
+  historico/{id}/  esporte, chave ("esporte:movimento"), movimento, modo, tipo, repeticoes, semErro, aproveitamento (%),
+                   amplitude, passosPorMinuto, tempoBomSeg, erros/{e0..e5}: { texto, n }, criadoEm   (fica guardado)
 ```
 
+- O histórico tem um índice por `chave` (`.indexOn` nas regras), para o app achar rápido os testes de um movimento.
 - **Só o dono lê e grava os próprios dados.** O banco recusa campos fora da lista, WhatsApp e data em formato errado, foto que não seja WebP, e-mail diferente do da conta e link de vídeo que não seja da pasta da própria pessoa no Vercel Blob.
 - A foto (256 × 256, de 15 a 40 KB) fica dentro do perfil, então não precisa do Firebase Storage.
 
@@ -174,7 +190,7 @@ A rotina de limpeza roda todo dia às 6h17 (UTC), configurada em `vercel.json`. 
 ## Testar
 
 ```bash
-npm test                 # regras, esportes, PDF, perfil, service worker e as funções (Firebase, IA e Blob simulados, sem internet)
+npm test                 # regras, esportes, histórico e evolução, PDF, perfil, service worker e as funções (Firebase, IA e Blob simulados, sem internet)
 npx vercel dev           # roda o site e as funções em http://localhost:3000 (com as variáveis da Vercel)
 ```
 
@@ -184,6 +200,7 @@ Para testar no celular, use o endereço da Vercel (a câmera só funciona em **H
 
 - **Análise:** a detecção do corpo acontece no aparelho. Para a IA vão só o esporte, o nome do movimento, os números da série e as mensagens do chat.
 - **Vídeo salvo:** o vídeo com as correções e o PDF ficam no Vercel Blob por 30 dias, com link aleatório (quem tem o link consegue abrir). A pessoa pode apagar antes em **Meus vídeos**. Pela LGPD, a política de privacidade deve dizer isso: o que é guardado, por quanto tempo e como apagar.
+- **Histórico:** os resumos das análises (só números e nomes dos erros) ficam guardados sem prazo, para mostrar a evolução. Pela LGPD, a política de privacidade deve dizer isso e como pedir para apagar (no console do Firebase, apague `usuarios/{uid}/historico`).
 - **Dados pessoais** (WhatsApp, data de nascimento, foto): ficam no Realtime Database e só o dono acessa pelo app. Para menores de 18 anos, a lei pede o consentimento de um responsável.
 - **Firebase Analytics:** está ligado e conta visitas e uso; mencione na política de privacidade.
 - **Funções:** conferem o token de login no Firebase em toda chamada, recusam e-mail não confirmado e aplicam limites diários. Esses limites ficam na memória da função: são um freio contra abuso, não uma conta exata.

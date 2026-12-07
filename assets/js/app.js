@@ -6,8 +6,8 @@ import {
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
 } from "./firebase.js?v=3";
 import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=3";
-import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=3";
-import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=2";
+import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=4";
+import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=3";
 import { ESPORTES } from "./esportes.js?v=1";
 import { iniciarPwa } from "./pwa.js?v=1";
 import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=1";

@@ -84,6 +84,28 @@ export async function apagarVideoDoBanco(uid, id) {
     await r.remove(r.ref(db, `usuarios/${uid}/videos/${id}`));
 }
 
+/* =================== Histórico das análises (fica guardado) =================== */
+
+// Grava o resumo de uma análise (registro de historico.js) em usuarios/{uid}/historico
+export async function salvarHistorico(uid, registro) {
+    const { r, db } = await banco();
+    const novo = r.push(r.ref(db, `usuarios/${uid}/historico`));
+    const dados = { ...registro, criadoEm: r.serverTimestamp() };
+    if (Array.isArray(dados.erros)) dados.erros = Object.fromEntries(dados.erros.map((e, i) => ["e" + i, e]));
+    await r.set(novo, dados);
+    return novo.key;
+}
+
+// Últimos testes de um movimento (mais antigo primeiro)
+export async function carregarHistorico(uid, chave, limite = 10) {
+    const { r, db } = await banco();
+    const q = r.query(r.ref(db, `usuarios/${uid}/historico`), r.orderByChild("chave"), r.equalTo(chave), r.limitToLast(limite));
+    const s = await r.get(q);
+    const lista = [];
+    s.forEach((filho) => { lista.push({ id: filho.key, ...filho.val() }); });
+    return lista.sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));
+}
+
 /* =================== Foto em WebP =================== */
 
 const LADO = 256;

@@ -3,13 +3,16 @@
 // - Vídeo gravado: até 30 s (gravar agora ou escolher da galeria); o app analisa o vídeo.
 // Nos dois modos: o vídeo é regravado em 480p COM as correções desenhadas (esqueleto + mensagens), o Vandinho
 // comenta por texto e voz, sai um PDF com prints dos momentos importantes, e vídeo + PDF ficam salvos por 30 dias.
+// Cada análise fica no histórico (usuarios/{uid}/historico): no teste seguinte do mesmo movimento, o app mostra a
+// evolução na tela, o Vandinho comenta e o PDF traz a comparação com o teste anterior e o gráfico dos últimos testes.
 // O MediaPipe Pose roda no próprio aparelho; para a IA vão só os números do movimento.
 import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=2";
 import { ESPORTES } from "./esportes.js?v=1";
 import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=3";
-import { gerarRelatorio } from "./relatorio.js?v=1";
+import { gerarRelatorio } from "./relatorio.js?v=2";
 import { usuarioAtual } from "./firebase.js?v=3";
-import { salvarVideo, listarVideos, apagarVideoDoBanco } from "./perfil.js?v=2";
+import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico } from "./perfil.js?v=3";
+import { chaveDoMovimento, registroDoResumo, compararComAnterior, comparacaoParaIA, textoUltimoTeste } from "./historico.js?v=1";
 
 // Versão fixa do MediaPipe (atualize aqui e teste antes)
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -34,6 +37,7 @@ let modo = "aovivo";     // "aovivo" | "gravado"
 let movimento = null;    // { nome, regra?, regraFixa? } do esporte, ou { nome } digitado
 let exDef = null;        // exercício em uso (objeto de postura-regras), pronto para criarSessao
 let preparando = false;
+let historicoMov = null;  // { chave, lista } últimos testes do movimento escolhido (mais antigo primeiro)
 let sessao = null;
 let stream = null;
 let landmarker = null;
@@ -102,6 +106,7 @@ export function abrirEsporte(id) {
     $("po-aviso-esporte").hidden = !e.aviso;
     $("po-aviso-esporte").textContent = e.aviso || "";
     $("po-resultado").hidden = true;
+    $("po-evolucao").hidden = true;
     estado("", "");
     definirContexto({ esporte: id });
     const ultimoMov = lerLocal("vd-mov-" + id);
@@ -141,6 +146,7 @@ async function escolherMovimento(m, digitado = false) {
     else if (id && id !== "livre") exDef = { ...EXERCICIOS[id], nome: m.nome, chave: id };
     desenharMovimentos();
     desenharEscolhido();
+    mostrarUltimoTeste();
     if (exDef) return pronto();
     // Sem regra própria: o Vandinho monta a correção deste movimento (uma vez; fica guardada)
     const atual = movimento;
@@ -436,6 +442,7 @@ function comecarAnalise() {
     $("po-palco").hidden = false;
     $("po-palco").scrollIntoView({ behavior: "smooth", block: "start" });
     $("po-resultado").hidden = true;
+    $("po-evolucao").hidden = true;
     sessao = criarSessao(exDef);
     novoResultado();
     ultimo = { pontos: null, r: null };
@@ -550,11 +557,28 @@ async function finalizar(res, vazio) {
     $("po-salvo").textContent = "Preparando o relatório...";
     const envioVideo = res.videoBlob ? enviarArquivo(res.videoBlob, res.videoBlob.type).catch((e) => ({ erro: e.message })) : Promise.resolve(null);
 
+    // Histórico: compara com o teste anterior deste movimento e guarda o teste de agora
+    let evolucao = null, serie = [], primeiroTeste = false;
+    if (!vazio) {
+        const reg = registroDoResumo(res.resumo, {
+            esporte, movimento: res.movimento, modo: res.modo, maiorMelhor: exDef && exDef.tipo === "reps" ? !!exDef.sobe : null
+        });
+        const lista = await historicoDoMovimento(reg.chave);
+        const anterior = lista.at(-1);
+        evolucao = compararComAnterior({ ...reg, criadoEm: res.quando }, anterior);
+        primeiroTeste = !anterior && !!usuarioAtual();
+        serie = [...lista, { ...reg, criadoEm: res.quando }].slice(-8).map((t) => ({ quando: t.criadoEm, valor: t.aproveitamento ?? null }));
+        mostrarEvolucao(evolucao);
+        if (evolucao) res.resumo = { ...res.resumo, evolucao: comparacaoParaIA(evolucao, lista.length) };
+        guardarNoHistorico(reg, res.quando);
+    }
+
     if (!vazio) res.analise = await analisarComVandinho(res.resumo);
     res.expiraEm = Date.now() + DIAS * 86400000;
     res.pdfBlob = gerarRelatorio({
         nome: ctx.nome(), esporte: ESPORTES[esporte].nome, movimento: res.movimento, modo: res.modo, quando: res.quando,
-        resumo: res.resumo, analise: res.analise, prints: res.prints, expiraEm: res.videoBlob ? res.expiraEm : null
+        resumo: res.resumo, analise: res.analise, prints: res.prints, expiraEm: res.videoBlob ? res.expiraEm : null,
+        evolucao, serie, primeiroTeste
     });
     const nomePdf = `vandinho-${esporte}-${new Date(res.quando).toISOString().slice(0, 10)}.pdf`;
     $("po-baixar-pdf").href = URL.createObjectURL(res.pdfBlob);
@@ -581,6 +605,76 @@ async function finalizar(res, vazio) {
     } catch (e) {
         $("po-salvo").textContent = "Não consegui salvar na plataforma: " + (e.message || "erro") + " O PDF continua disponível para baixar.";
     }
+}
+
+/* =================== Histórico e evolução =================== */
+
+async function historicoDoMovimento(chave) {
+    if (historicoMov?.chave === chave) return historicoMov.lista;
+    const uid = usuarioAtual()?.uid;
+    if (!uid) return [];
+    try {
+        const lista = await carregarHistorico(uid, chave);
+        historicoMov = { chave, lista };
+        return lista;
+    } catch (e) {
+        console.warn("histórico:", e);
+        return [];
+    }
+}
+
+async function mostrarUltimoTeste() {
+    const el = $("po-ultimo");
+    el.hidden = true;
+    if (!movimento) return;
+    const chave = chaveDoMovimento(esporte, movimento.nome);
+    const lista = await historicoDoMovimento(chave);
+    if (chaveDoMovimento(esporte, movimento?.nome) !== chave) return; // trocou de movimento enquanto carregava
+    const texto = textoUltimoTeste(lista.at(-1));
+    el.textContent = texto;
+    el.hidden = !texto;
+}
+
+async function guardarNoHistorico(reg, quando) {
+    const uid = usuarioAtual()?.uid;
+    if (!uid) return;
+    try {
+        await salvarHistorico(uid, reg);
+        if (historicoMov?.chave === reg.chave) historicoMov.lista.push({ ...reg, criadoEm: quando });
+        else historicoMov = { chave: reg.chave, lista: [{ ...reg, criadoEm: quando }] };
+        if (movimento && chaveDoMovimento(esporte, movimento.nome) === reg.chave) mostrarUltimoTeste();
+    } catch (e) {
+        console.warn("histórico:", e);
+    }
+}
+
+const NOME_TENDENCIA = { melhorou: "melhorou", piorou: "piorou", igual: "igual", subiu: "subiu", desceu: "desceu" };
+
+function mostrarEvolucao(ev) {
+    const caixa = $("po-evolucao");
+    caixa.hidden = !ev;
+    if (!ev) return;
+    const quando = ev.quando ? new Date(ev.quando).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+    $("po-evolucao-titulo").textContent = "Evolução desde o último teste" + (quando ? ` (${quando})` : "");
+    const veredito = $("po-evolucao-veredito");
+    veredito.textContent = ev.veredito;
+    veredito.className = ev.melhorou > ev.piorou ? "bom" : ev.piorou > ev.melhorou ? "ruim" : "";
+    const fmt = (v, u) => (v == null ? "—" : v + (u === "%" || u === "°" ? u : ""));
+    const linhas = [
+        ...ev.itens.map((i) => ({ texto: i.rotulo, antes: fmt(i.antes, i.unidade), agora: fmt(i.agora, i.unidade), t: i.tendencia })),
+        ...ev.persistentes.map((p) => ({ texto: p.texto, antes: p.antes + "%", agora: p.agora + "%", t: p.tendencia })),
+        ...ev.corrigidos.map((t) => ({ texto: t, antes: "", agora: "corrigido", t: "melhorou" })),
+        ...ev.novos.map((t) => ({ texto: t, antes: "", agora: "novo", t: "piorou" }))
+    ];
+    $("po-evolucao-lista").replaceChildren(...linhas.map((l) => {
+        const li = document.createElement("li");
+        li.className = l.t || "";
+        const nome = document.createElement("span"); nome.textContent = l.texto;
+        const val = document.createElement("strong"); val.textContent = l.antes ? `${l.antes} → ${l.agora}` : l.agora;
+        const t = document.createElement("small"); t.textContent = l.antes ? NOME_TENDENCIA[l.t] || "" : "";
+        li.append(nome, val, t);
+        return li;
+    }));
 }
 
 async function enviarArquivo(blob, tipo) {
