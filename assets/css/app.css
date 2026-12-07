@@ -1,0 +1,280 @@
+/* Vandinho · o seu personal — estilos do app (sem framework) */
+
+:root {
+    --bg: #0b0d12; --bg-2: #12151c; --card: #161a22; --input: #1d222c; --line: #2a303c;
+    --text: #f3f4f6; --muted: #9ca3af; --sobre-cor: #fff;
+    --red: #d11a2a; --red-2: #ff4d5a; --red-rgb: 209, 26, 42; --red-2-rgb: 255, 77, 90;
+    --ok: #22c55e; --warn: #facc15; --erro: #f87171;
+    --raio: 16px;
+    color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+    background: radial-gradient(1200px 600px at 50% -200px, rgba(var(--red-rgb), .18), transparent 70%), var(--bg);
+    color: var(--text); min-height: 100vh; min-height: 100dvh;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+h1, h2 { margin: 0; line-height: 1.2; }
+.muted { color: var(--muted); }
+button { font: inherit; }
+
+/* Botões */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px;
+    border-radius: 12px; border: 1px solid transparent; cursor: pointer; font-weight: 700; text-decoration: none;
+    transition: transform .12s, filter .2s, background .2s;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn-primario { background: linear-gradient(180deg, var(--red-2), var(--red)); color: var(--sobre-cor); box-shadow: 0 10px 24px -12px rgba(var(--red-rgb), .9); }
+.btn-primario:hover { filter: brightness(1.06); }
+.btn-secundario { background: var(--input); color: var(--text); border-color: var(--line); }
+.btn-social { width: 100%; background: #fff; color: #111; }
+.btn-social .fa-google { color: #ea4335; }
+.btn-apple { background: #000; color: #fff; border-color: #333; }
+.link { background: none; border: 0; color: var(--red-2); cursor: pointer; padding: 0; font-weight: 600; }
+.link-direita { align-self: flex-end; font-size: .88rem; }
+
+/* Telas */
+.tela-centro { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.pulsa { animation: pulsa 1.4s ease-in-out infinite; }
+@keyframes pulsa { 50% { transform: scale(.94); opacity: .7; } }
+.tela-auth { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
+.auth-caixa {
+    width: 100%; max-width: 420px; background: rgba(22, 26, 34, .92); border: 1px solid var(--line); border-radius: 22px;
+    padding: 28px 22px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8);
+}
+.auth-topo { text-align: center; margin-bottom: 20px; display: grid; justify-items: center; gap: 6px; }
+.auth-topo h1 { font-size: 1.6rem; font-weight: 900; letter-spacing: -.02em; }
+.auth-topo p { margin: 0; font-size: .92rem; }
+.logo-grande { width: 88px; height: 88px; border-radius: 50%; }
+.logo-media { width: 64px; height: 64px; border-radius: 50%; }
+.icone-redondo {
+    width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; color: var(--red-2);
+    background: rgba(var(--red-rgb), .15); border: 1px solid rgba(var(--red-2-rgb), .35);
+}
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-size: .88rem; font-weight: 600; }
+.form label small { font-weight: 400; }
+.form input[type=text], .form input[type=email], .form input[type=password] {
+    width: 100%; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--input); color: var(--text); font: inherit; font-size: 16px; /* 16px: o iPhone não dá zoom */
+}
+.form input:focus { outline: 2px solid rgba(var(--red-2-rgb), .6); outline-offset: 1px; }
+.senha { position: relative; display: block; }
+.senha input { padding-right: 48px !important; }
+.ver-senha { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; font-weight: 400 !important; color: var(--muted); line-height: 1.4; }
+.check input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--red); flex: none; }
+.msg { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: .88rem; line-height: 1.4; }
+.msg.erro { background: rgba(248, 113, 113, .12); color: var(--erro); border: 1px solid rgba(248, 113, 113, .3); }
+.msg.ok { background: rgba(34, 197, 94, .12); color: #86efac; border: 1px solid rgba(34, 197, 94, .3); }
+.tela-auth .msg { margin-top: 4px; }
+.ou { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .8rem; margin: 18px 0; }
+.ou::before, .ou::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sociais { display: grid; gap: 10px; }
+.auth-rodape { text-align: center; margin: 18px 0 0; font-size: .92rem; color: var(--muted); }
+
+/* App */
+.topo {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: rgba(11, 13, 18, .88); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+}
+.topo-logo { width: 40px; height: 40px; border-radius: 50%; }
+.topo-txt { flex: 1; display: flex; flex-direction: column; line-height: 1.15; }
+.topo-txt strong { font-weight: 900; font-size: 1.05rem; }
+.topo-txt small { color: var(--muted); font-size: .76rem; }
+.topo-usuario {
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+    background: var(--input); color: var(--text); font-weight: 800;
+}
+.menu {
+    position: absolute; right: 16px; top: calc(100% + 6px); min-width: 220px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px; box-shadow: 0 20px 40px rgba(0, 0, 0, .5);
+}
+.menu p { margin: 0 0 10px; display: flex; flex-direction: column; }
+.menu small { color: var(--muted); font-size: .8rem; word-break: break-all; }
+.menu button { width: 100%; text-align: left; background: var(--input); border: 1px solid var(--line); color: var(--text); padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.conteudo { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(110px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.bloco { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); padding: 18px; margin-bottom: 14px; }
+.bloco h2 { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; margin-bottom: 10px; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.numero { background: var(--input); border-radius: 12px; padding: 10px; text-align: center; }
+.numero strong { display: block; font-size: 1.6rem; font-weight: 900; color: var(--red-2); line-height: 1.1; }
+.numero small { color: var(--muted); font-size: .76rem; }
+
+.aviso-flutuante {
+    position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90;
+    max-width: calc(100% - 32px); background: #f3f4f6; color: #111; padding: 12px 16px; border-radius: 12px; font-size: .9rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+}
+
+/* Vandinho ao vivo: escolha do exercício, câmera e resultado (postura.js) */
+
+.po-exercicios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.po-ex {
+    border: 1px solid var(--line); background: var(--input); color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .85rem; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; transition: border-color .2s, background .2s;
+}
+.po-ex i { color: var(--muted); }
+.po-ex[aria-pressed="true"] { background: linear-gradient(180deg, var(--red-2), var(--red)); border-color: transparent; color: var(--sobre-cor); }
+.po-ex[aria-pressed="true"] i { color: var(--sobre-cor); }
+.po-dica { color: var(--muted); font-size: .85rem; line-height: 1.45; margin: 0 0 14px; display: flex; gap: 8px; }
+.po-dica i { color: var(--red-2); margin-top: 3px; }
+.po-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.po-botoes .btn { flex: 1 1 auto; justify-content: center; }
+#po-iniciar { flex-basis: 100%; }
+.po-status { margin: 12px 0 0; font-size: .88rem; padding: 10px 12px; border-radius: 10px; background: var(--input); }
+.po-status.alerta { color: var(--warn); }
+.po-status.info { color: var(--muted); }
+
+/* Durante a série: some com a escolha do exercício e o botão "Terminar série" fica embaixo da câmera */
+#view-postura { display: flex; flex-direction: column; }
+#view-postura[hidden] { display: none; }
+.po-rodando .po-escolha > :not(.po-botoes):not(.po-status) { display: none; }
+.po-rodando .po-escolha { order: 2; }
+.po-rodando .po-palco { order: 1; }
+.po-rodando .po-resultado, .po-rodando .po-conversar, .po-rodando .po-aviso { order: 3; }
+
+/* Câmera */
+.po-palco {
+    position: relative; background: #000; border-radius: 16px; overflow: hidden; margin-bottom: 14px;
+    aspect-ratio: 3 / 4; max-height: 72vh; width: 100%;
+    scroll-margin-top: 76px; /* ao rolar até a câmera, não fica embaixo do topo do app (o contador some) */
+}
+@media (min-width: 700px) { .po-palco { aspect-ratio: 4 / 3; } }
+.po-palco video, .po-palco canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.po-palco.espelho video, .po-palco.espelho canvas { transform: scaleX(-1); }
+.po-contador {
+    position: absolute; top: 12px; left: 12px; background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px);
+    border-radius: 14px; padding: 8px 14px; text-align: center; color: #fff; min-width: 86px;
+}
+.po-contador strong { display: block; font-size: 2.2rem; font-weight: 900; line-height: 1; }
+.po-contador small { font-size: .72rem; opacity: .8; }
+.po-contador em { display: block; font-style: normal; font-size: .7rem; opacity: .7; margin-top: 2px; }
+.po-contagem {
+    position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none;
+    font-size: 6rem; font-weight: 900; text-shadow: 0 4px 30px rgba(0, 0, 0, .7);
+}
+.po-msg {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; padding: 12px 14px; border-radius: 12px;
+    font-weight: 700; font-size: 1rem; line-height: 1.3; color: #fff; text-align: center;
+    background: rgba(0, 0, 0, .65); backdrop-filter: blur(6px); border-left: 5px solid #fff;
+}
+.po-msg.ok { border-left-color: #22c55e; }
+.po-msg.erro { border-left-color: #ef4444; background: rgba(127, 29, 29, .8); }
+.po-msg.alerta { border-left-color: #facc15; }
+
+/* Resultado */
+.po-res-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.po-res-lista li { font-size: .9rem; padding: 8px 10px; border-radius: 10px; background: var(--input); }
+.po-res-lista li.ok i { color: var(--ok); }
+.po-res-lista li.erro i { color: var(--warn); }
+
+/* Exercício digitado */
+.po-titulo img { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.po-intro { margin: 0 0 12px; font-size: .9rem; }
+.po-outro { display: flex; gap: 8px; margin-bottom: 12px; }
+.po-outro input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--input); color: var(--text); font: inherit; font-size: 16px; }
+.po-outro .btn { width: 52px; padding: 0; }
+.po-escolhido {
+    position: relative; margin: 0 0 14px; padding: 12px 40px 12px 14px; border-radius: 12px;
+    background: rgba(var(--red-rgb), .12); border: 1px solid rgba(var(--red-2-rgb), .35);
+}
+.po-escolhido[hidden] { display: none; }
+.po-escolhido small { color: var(--red-2); font-weight: 800; text-transform: uppercase; font-size: .68rem; letter-spacing: .06em; }
+.po-escolhido strong { display: block; font-size: 1rem; margin: 2px 0 4px; }
+.po-escolhido p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.po-escolhido button { position: absolute; top: 8px; right: 8px; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px; }
+
+/* Resposta do Vandinho no resultado */
+.po-ia { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--input); }
+.po-ia[hidden] { display: none; }
+.po-ia img { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+.po-ia strong { font-size: .85rem; }
+.po-ia p { margin: 4px 0 0; font-size: .92rem; line-height: 1.45; white-space: pre-line; }
+.po-ia p.pensando { color: var(--muted); font-style: italic; }
+.po-conversar { width: 100%; justify-content: center; margin-bottom: 10px; }
+.po-aviso { color: var(--muted); font-size: .76rem; line-height: 1.45; margin: 0 0 14px; display: flex; gap: 8px; }
+.po-aviso i { margin-top: 3px; }
+
+/* Vandinho: chat de IA (vandinho.js) — botão flutuante e conversa */
+
+
+/* Botão flutuante */
+.vd-fab {
+    position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 44;
+    display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; cursor: pointer;
+    background: var(--card); color: var(--text); border: 1px solid rgba(var(--red-2-rgb), .55);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .6), 0 0 0 4px rgba(var(--red-rgb), .12);
+    font: inherit; font-weight: 800; font-size: .88rem; transition: transform .15s;
+}
+.vd-fab:hover { transform: translateY(-2px); }
+.vd-fab img { width: 44px; height: 44px; border-radius: 50%; }
+.vd-fab[hidden], body.vd-aberto .vd-fab { display: none; }
+@media (min-width: 900px) { .vd-fab { right: 24px; } }
+@media (max-width: 420px) { .vd-fab .vd-fab-txt { display: none; } .vd-fab { padding: 4px; } }
+
+/* Chat */
+.vd-fundo { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); }
+.vd-painel {
+    position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; height: min(88vh, 720px);
+    display: flex; flex-direction: column; background: var(--bg-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -20px 50px rgba(0, 0, 0, .5);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+.vd-painel[hidden], .vd-fundo[hidden] { display: none; }
+@media (min-width: 700px) {
+    .vd-fundo { background: transparent; }
+    .vd-painel { left: auto; right: 24px; bottom: 24px; width: 400px; height: min(640px, calc(100vh - 48px)); border-radius: 20px; }
+}
+.vd-topo { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
+.vd-topo img { width: 46px; height: 46px; border-radius: 50%; flex: none; }
+.vd-topo div { flex: 1; min-width: 0; }
+.vd-topo strong { display: block; font-size: 1.05rem; font-weight: 900; }
+.vd-topo small { color: var(--muted); font-size: .76rem; }
+.vd-online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 2px; }
+.vd-fechar { border: 0; background: var(--input); color: var(--text); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.vd-contexto {
+    display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; padding: 8px 10px; border-radius: 10px;
+    background: rgba(var(--red-rgb), .12); border: 1px solid rgba(var(--red-2-rgb), .3); font-size: .82rem;
+}
+.vd-contexto[hidden] { display: none; }
+.vd-contexto i { color: var(--red-2); }
+.vd-contexto span { flex: 1; min-width: 0; }
+.vd-contexto button { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.vd-lista { list-style: none; margin: 0; padding: 14px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.vd-balao { max-width: 88%; display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; }
+.vd-balao p { margin: 0; padding: 10px 12px; border-radius: 14px; font-size: .92rem; line-height: 1.45; white-space: pre-line; }
+.vd-balao.ia { align-self: flex-start; }
+.vd-balao.ia p { background: var(--input); border-bottom-left-radius: 4px; }
+.vd-balao.eu { align-self: flex-end; }
+.vd-balao.eu p { background: linear-gradient(180deg, var(--red-2), var(--red)); color: var(--sobre-cor); border-bottom-right-radius: 4px; }
+.vd-balao.pensando p { color: var(--muted); font-style: italic; }
+.vd-balao.falha p { color: var(--warn); }
+.vd-ouvir { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 6px; }
+.vd-sugestoes { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 8px; }
+.vd-sugestoes button {
+    flex: none; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit;
+    font-size: .78rem; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+}
+.vd-form { display: flex; gap: 8px; padding: 0 14px; }
+.vd-form input {
+    flex: 1; min-width: 0; background: var(--input); border: 1px solid var(--line); color: var(--text);
+    border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; /* 16px: o iPhone não dá zoom */
+}
+.vd-form button {
+    flex: none; width: 46px; border: 0; border-radius: 12px; cursor: pointer; color: var(--sobre-cor);
+    background: linear-gradient(180deg, var(--red-2), var(--red));
+}
+.vd-form button:disabled { opacity: .5; }
+.vd-aviso { color: var(--muted); font-size: .72rem; line-height: 1.4; margin: 8px 14px 12px; }
+
+
+/* O Vandinho só aparece depois do login */
+body:not([data-tela="app"]) .vd-fab, body:not([data-tela="app"]) .vd-painel, body:not([data-tela="app"]) .vd-fundo { display: none !important; }

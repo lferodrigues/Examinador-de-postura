@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Vandinho">
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b0d12"/></linearGradient>
+    <linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4d5a"/><stop offset="1" stop-color="#d11a2a"/></linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="url(#f)" stroke="url(#v)" stroke-width="4"/>
+  <!-- halter -->
+  <g fill="#e5e7eb">
+    <rect x="30" y="92" width="68" height="6" rx="3"/>
+    <rect x="24" y="84" width="9" height="22" rx="3"/><rect x="34" y="87" width="6" height="16" rx="2"/>
+    <rect x="95" y="84" width="9" height="22" rx="3"/><rect x="88" y="87" width="6" height="16" rx="2"/>
+  </g>
+  <!-- V -->
+  <path d="M34 26 L52 26 L64 62 L76 26 L94 26 L72 80 L56 80 Z" fill="url(#v)"/>
+</svg>
