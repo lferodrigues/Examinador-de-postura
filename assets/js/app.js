@@ -181,7 +181,8 @@ async function iniciar() {
     try {
         await iniciarFirebase();
     } catch (e) {
-        $("carregando-txt").textContent = e.message || "Não consegui carregar o login. Confira a internet e recarregue a página.";
+        console.error("Firebase:", e);
+        $("carregando-txt").textContent = "Não consegui carregar o login. Confira a internet e recarregue a página.";
         return;
     }
     resultadoDoRedirecionamento().catch((e) => { const t = mensagemDeErro(e); if (t) aviso(t); });
