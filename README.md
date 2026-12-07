@@ -8,7 +8,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
   - **Aluno:** vê só a própria ficha.
   - A ficha do aluno é ligada ao **CPF**: se o aluno tem login e também passa por consultoria com um professor, os dois veem a mesma anamnese e o mesmo histórico (com a autorização do aluno).
 - **Anamnese antes de treinar:** lesões (onde, lado, atual ou antiga, dor), cirurgias, condições de saúde, remédios e **PAR-Q**. A IA **adapta a correção** às lesões (amplitude menor, checagens que protegem a região) e leva as limitações em conta no chat e na análise.
-- Ao entrar, a pessoa escolhe o **esporte**: Musculação, Funcional, Corrida, Beach tennis, Muay thai, Jiu-jitsu, Capoeira ou Natação. Depois escolhe um movimento da lista **ou digita outro** daquele esporte.
+- Ao entrar, a pessoa escolhe o **esporte**: Musculação, Funcional, Corrida, Beach tennis, Muay thai, Jiu-jitsu, Capoeira ou Natação. Depois escolhe um movimento da lista ou toca em **Movimento livre** para qualquer outro exercício: o Vandinho **pesquisa na internet e aprende o movimento em até 40 segundos**, mostrando a porcentagem de aprendizado e as referências que encontrou.
 - Dois modos:
   - **Ao vivo:** apoia o celular e faz a série. O app desenha o esqueleto (verde = certo, vermelho = erro), conta as repetições e corrige **na hora**, na tela e **por voz**. A série é gravada (até 30 s).
   - **Vídeo gravado:** grava pela câmera do celular ou escolhe da galeria um vídeo de **até 30 segundos**. O app analisa o vídeo do mesmo jeito.
@@ -39,7 +39,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 
 ### Esportes e movimentos
 
-| Esporte | Movimentos prontos (dá para digitar outros) |
+| Esporte | Movimentos prontos (e o Movimento livre para qualquer outro) |
 |---|---|
 | Musculação | agachamento livre e de frente, supino reto, levantamento terra, remada curvada, desenvolvimento, elevação lateral, afundo, stiff, rosca direta, flexão, prancha, postura em pé |
 | Funcional | burpee, agachamento com salto, afundo alternado, kettlebell swing, mountain climber, polichinelo, thruster, wall ball, flexão, prancha |
@@ -51,9 +51,30 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 | Natação | braçada do crawl e de costas (fora da água), streamline, pernada, rotação e respiração, saída |
 
 - **Movimentos com regra pronta** (agachamento, flexão, rosca, prancha, postura e a passada da corrida): a correção começa na hora.
-- **Os outros e qualquer movimento digitado:** a IA monta a **correção específica** daquele movimento, dentro do esporte (qual articulação se move, de quanto a quanto, e até 4 erros para vigiar). Golpes, chutes e braçadas contam como repetições. O servidor confere a resposta da IA, e a regra fica guardada no aparelho, então cada movimento só gasta IA na primeira vez.
+- **Os outros movimentos da lista:** a IA monta a **correção específica** daquele movimento, dentro do esporte (qual articulação se move, de quanto a quanto, e até 4 erros para vigiar). Golpes, chutes e braçadas contam como repetições. O servidor confere a resposta da IA, e a regra fica guardada no aparelho, então cada movimento só gasta IA na primeira vez.
 - **Se a IA não conseguir:** modo livre (acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo).
 - **Natação:** a câmera não enxerga bem o corpo dentro d'água. O app avisa e sugere filmar de fora da piscina ou treinar o gesto fora da água.
+
+### Movimento livre: a IA pesquisa e aprende (até 40 s)
+
+Em todo esporte, o último botão da lista é **Movimento livre**. Ele abre um pop-up que pergunta **qual é o exercício**, e então:
+
+1. **Pesquisa (até ~26 s):** a função `api/vandinho.js` (ação `pesquisar`) pede à IA que pesquise o movimento na internet. Ela usa a ferramenta `browser_search` da GroqCloud, que existe nos modelos `openai/gpt-oss-20b` e `openai/gpt-oss-120b` e roda nos servidores da Groq, sem outra chave. A resposta traz um resumo da técnica (articulações, amplitude, de que lado filmar, erros comuns) e as **fontes** (título e endereço).
+2. **Correção (o tempo que sobrar):** com o resumo, a IA monta a regra de correção pela câmera (ação `regra` com `aprendizado`). O servidor confere a regra.
+3. **Na tela:**
+   - um anel e uma barra com a **porcentagem de aprendizado**;
+   - o tempo que falta;
+   - as **referências pesquisadas** (links), aparecendo uma a uma;
+   - o resumo do que foi aprendido.
+   - A porcentagem é uma estimativa pelo tempo de cada etapa, porque a IA não informa o progresso: sobe até 60% na pesquisa, até 95% na correção e chega a 100% quando termina.
+4. **Limite de 40 segundos:** se a pesquisa ou a correção passar do tempo, o pop-up termina antes dos 40 s. O anel fica amarelo e o Vandinho segue no **modo livre**, contando repetições e conferindo amplitude e ritmo.
+5. **O que ele aprendeu continua valendo:**
+   - fica guardado no aparelho: na próxima vez, o mesmo exercício abre na hora, sem nova pesquisa;
+   - vai para o chat e para a análise da série;
+   - as referências aparecem no PDF ("Referências que o Vandinho pesquisou").
+   - Com lesão na anamnese, a correção também é adaptada.
+
+Sem a ferramenta de busca (outro modelo ou provedor), o Vandinho aprende com o que o modelo já sabe e avisa que não pesquisou na internet. A função `api/vandinho.js` pode rodar até 60 s na Vercel (`maxDuration` em `vercel.json`).
 
 ### Base de conhecimento
 
@@ -141,6 +162,7 @@ assets/js/postura-regras.js regras dos movimentos (sem câmera: dá para testar 
 assets/js/historico.js      resumo de cada análise para o histórico e comparação com o teste anterior
 assets/js/pdf.js            gerador de PDF mínimo (texto e imagens JPEG)
 assets/js/relatorio.js      monta o relatório da análise em PDF
+assets/js/aprender.js       Movimento livre: pop-up, pesquisa na internet, porcentagem de aprendizado e referências (até 40 s)
 assets/js/vandinho.js       chat (botão flutuante) e busca da regra de um movimento
 api/_auth.js                confere o login do Firebase (usado pelas funções)
 api/vandinho.js             POST /api/vandinho  chat e regra de movimento

@@ -5,8 +5,8 @@ import {
     iniciarFirebase, aoMudarUsuario, entrarComEmail, cadastrar, enviarNovaSenha, entrarComProvedor, reenviarConfirmacao,
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
 } from "./firebase.js?v=4";
-import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=5";
-import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=6";
+import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=6";
+import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=7";
 import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=5";
 import { configurarFichas, entrarNasFichas, sairDasFichas, prontoParaTreinar, alunoAtual, ehProfessor } from "./alunos.js?v=2";
 import { cpfValido, soDigitos, mascararCpf, formatarCpf } from "./ficha.js?v=1";

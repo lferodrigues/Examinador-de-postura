@@ -7,6 +7,9 @@
 //           200 -> { "resposta": "texto", "restantes": 57 }
 //
 //           Opcionais: "aluno": "nome" (professor acompanhando), "limitacoes": "texto da anamnese" (lesões etc.)
+//   Pesquisa (movimento livre): { "acao": "pesquisar", "esporte": "...", "exercicio": { "nome": "Hip thrust" } }
+//           200 -> { "resumo": "...", "fontes": [{ "titulo", "url", "site" }], "internet": true }
+//           A IA pesquisa na internet (ferramenta browser_search da GroqCloud, nos modelos gpt-oss) e resume a técnica.
 //   Regra:  { "acao": "regra", "esporte": "musculacao", "exercicio": { "nome": "Supino reto" }, "limitacoes"?: "..." }
 //           200 -> { "regra": {...} }   regra de correção pela câmera de qualquer exercício
 //           (assets/js/postura-regras.js -> exercicioDaRegra). A IA monta uma vez por exercício; fica guardada
@@ -29,6 +32,8 @@ import { quemEsta, permitido } from "./_auth.js";
 const MAX_HISTORICO = 10;
 const MAX_TEXTO = 1000;
 const TEMPO_IA = 25000;
+const TEMPO_PESQUISA = 24000;  // a pesquisa na internet tem que caber nos 40 s de "aprendizado" da tela
+const MAX_FONTES = 6;
 
 const primeiro = (nome) => String(nome || "").trim().split(/\s+/)[0] || "";
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -75,12 +80,12 @@ function textoDa(d) {
     return String(c || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-async function perguntarIA(mensagens, opcoes) {
+async function perguntarIA(mensagens, opcoes = {}) {
     const r = await fetch(urlDoChat(process.env.IA_URL), {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.IA_CHAVE, "Content-Type": "application/json" },
         body: JSON.stringify(corpoDoPedido(mensagens, opcoes)),
-        signal: AbortSignal.timeout(TEMPO_IA)
+        signal: AbortSignal.timeout(opcoes.tempo || TEMPO_IA)
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -97,9 +102,87 @@ async function perguntarIA(mensagens, opcoes) {
     return texto;
 }
 
+/* =================== Pesquisa na internet (movimento livre) =================== */
+
+const PROMPT_PESQUISA = `Pesquise na internet como executar corretamente o movimento pedido e quais são os erros mais comuns. Prefira fontes confiáveis: federações, universidades, artigos científicos, conselhos de educação física e sites especializados no esporte.
+Depois responda em português do Brasil, sem markdown, exatamente neste formato:
+RESUMO: até 120 palavras com: posição inicial; articulações que mais se movem e a amplitude típica em graus; se a câmera vê melhor de lado ou de frente; os 3 erros mais comuns e como corrigir.
+FONTES:
+- título da página | endereço completo (https://...)
+Liste de 3 a 6 fontes que você realmente consultou.`;
+
+// Fontes: dos resultados da ferramenta (executed_tools) e da lista "FONTES:" do texto
+export function fontesDa(d, texto = "") {
+    const vistas = new Map();
+    const add = (url, titulo) => {
+        url = String(url || "").trim().replace(/[)\].,;]+$/, "");
+        if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url) || vistas.has(url) || vistas.size >= MAX_FONTES) return;
+        let site = "";
+        try { site = new URL(url).hostname.replace(/^www\./, ""); } catch { return; }
+        vistas.set(url, { titulo: txt(String(titulo || ""), 140) || site, url, site });
+    };
+    const msg = d?.choices?.[0]?.message || {};
+    for (const t of Array.isArray(msg.executed_tools) ? msg.executed_tools : []) {
+        const res = t?.search_results?.results || t?.search_results || t?.results || [];
+        if (Array.isArray(res)) for (const r of res) add(r?.url || r?.link, r?.title);
+    }
+    const bloco = String(texto).split(/FONTES:/i)[1] || "";
+    for (const linha of bloco.split("\n")) {
+        const m = linha.match(/(https?:\/\/[^\s|<>"]+)/);
+        if (m) add(m[1], linha.replace(m[1], "").replace(/^[\s\-•*\d.]+/, "").replace(/[|:\s]+$/, "").trim());
+    }
+    for (const m of String(texto).matchAll(/https?:\/\/[^\s|<>"]+/g)) add(m[0], "");
+    return [...vistas.values()];
+}
+
+export function resumoDa(texto) {
+    let t = String(texto || "").split(/FONTES:/i)[0].replace(/^[\s\S]*?RESUMO:\s*/i, "");
+    t = t.replace(/【[^】]*】/g, "").replace(/\[\d+\]/g, "").replace(/\*\*|__|^#+\s*/gm, "").replace(/\s+/g, " ").trim();
+    return t.slice(0, 1200);
+}
+
+async function pesquisarMovimento(exercicio, esporte, uid, res) {
+    const nome = txt(exercicio?.nome, 120);
+    if (nome.length < 2) return res.status(400).json({ erro: "Digite o nome do exercício." });
+    if (contarUso(uid) < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
+    const e = ESPORTES[esporte];
+    const mensagens = [
+        { role: "system", content: PROMPT_PESQUISA },
+        { role: "user", content: (e ? "Esporte: " + e.nome + ". " : "") + "Movimento: " + nome }
+    ];
+    // Com internet: ferramenta browser_search (GroqCloud, modelos gpt-oss). Sem ela: o conhecimento do próprio modelo.
+    if (/gpt-oss/i.test(process.env.IA_MODELO || "")) {
+        try {
+            const corpo = { ...corpoDoPedido(mensagens), tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low", max_tokens: 2500 };
+            const r = await fetch(urlDoChat(process.env.IA_URL), {
+                method: "POST",
+                headers: { Authorization: "Bearer " + process.env.IA_CHAVE, "Content-Type": "application/json" },
+                body: JSON.stringify(corpo),
+                signal: AbortSignal.timeout(TEMPO_PESQUISA)
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) {
+                const texto = textoDa(d);
+                const resumo = resumoDa(texto);
+                if (resumo) return res.status(200).json({ resumo, fontes: fontesDa(d, texto), internet: true });
+            } else {
+                console.error("vandinho pesquisa:", r.status, String(d?.error?.message || "").slice(0, 200));
+            }
+        } catch (err) {
+            if (err.name !== "TimeoutError") console.error("vandinho pesquisa:", err);
+            else return res.status(504).json({ erro: "A pesquisa na internet passou do tempo." });
+        }
+    }
+    const texto = await perguntarIA([
+        { role: "system", content: PROMPT_PESQUISA.replace("Pesquise na internet", "Sem acesso à internet agora, use o que você sabe sobre").replace(/\nFONTES:[\s\S]*$/, "") },
+        mensagens[1]
+    ], { tempo: 10000 });
+    return res.status(200).json({ resumo: resumoDa(texto), fontes: [], internet: false });
+}
+
 /* =================== Chat =================== */
 
-function instrucoes(nome, esporte, exercicio, resumo, aluno = "", limitacoes = "") {
+function instrucoes(nome, esporte, exercicio, resumo, aluno = "", limitacoes = "", aprendizado = "") {
     const e = ESPORTES[esporte];
     return [
         "Seu nome é Vandinho, \"o seu personal\": um treinador virtual, próximo, animado e direto, sem exagerar nas gírias. Você conhece musculação, treino funcional, corrida, beach tennis, muay thai, jiu-jitsu, capoeira e natação." +
@@ -119,6 +202,7 @@ function instrucoes(nome, esporte, exercicio, resumo, aluno = "", limitacoes = "
         limitacoes ? "Anamnese do aluno (limitações; leve em conta em TODA resposta): " + limitacoes : "",
         limitacoes ? "- Com lesão ou limitação: adapte a orientação ao caso (amplitude menor, sem carga ou impacto na região, variação mais segura, ritmo controlado) e diga em uma frase o que foi adaptado. Se o movimento for arriscado para essa lesão, diga isso e sugira uma alternativa. Se o PAR-Q tiver resposta sim, lembre da liberação médica. Dor durante o movimento: parar. Não faça diagnóstico." : "",
         exercicio ? "Movimento em foco: " + exercicio : "",
+        aprendizado ? "O que você pesquisou na internet sobre este movimento (use como referência da técnica): " + aprendizado : "",
         resumo ? "Dados da última série medida pelo app (JSON):\n" + resumo : ""
     ].filter(Boolean).join("\n");
 }
@@ -205,9 +289,10 @@ function jsonDoTexto(t) {
 
 const regras = new Map(); // exercício -> regra (memória da função)
 
-async function regraDoExercicio(exercicio, esporte, uid, res, limitacoes = "") {
+async function regraDoExercicio(exercicio, esporte, uid, res, limitacoes = "", aprendizado = "") {
+    const inicio = Date.now();
     const nome = txt(exercicio?.nome, 120);
-    const chave = (esporte ? esporte + ":" : "") + chaveExercicio(nome) + (limitacoes ? ":" + resumoHash(limitacoes) : "");
+    const chave = (esporte ? esporte + ":" : "") + chaveExercicio(nome) + (limitacoes ? ":" + resumoHash(limitacoes) : "") + (aprendizado ? ":web" + resumoHash(aprendizado) : "");
     if (!chave) return res.status(400).json({ erro: "Digite o nome do exercício." });
     if (regras.has(chave)) return res.status(200).json({ regra: regras.get(chave), nome });
     if (contarUso(uid) < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
@@ -215,11 +300,16 @@ async function regraDoExercicio(exercicio, esporte, uid, res, limitacoes = "") {
     const pedido = [
         { role: "system", content: PROMPT_REGRA + (e ? "\n\nContexto do esporte (" + e.nome + "):\n" + e.conhecimento : "") },
         { role: "user", content: (e ? "Esporte: " + e.nome + ". " : "") + "Movimento: " + nome +
+            (aprendizado ? "\nO que foi pesquisado na internet sobre este movimento (use para escolher a medida principal, a amplitude e os erros): " + aprendizado : "") +
             (limitacoes ? "\nLimitações do aluno (anamnese): " + limitacoes + "\nAdapte a regra a essas limitações: se a lesão envolve a articulação do movimento, use um \"fim\" com amplitude menor (mais confortável e seguro) e acrescente checagens que protejam a região (ex.: joelho não passar da linha, tronco mais estável, braço sem passar da horizontal). Escreva na \"dica\" o que foi adaptado." : "") }
     ];
     // Até 2 tentativas: se a 1ª resposta não for um JSON válido, pede de novo
+    // Movimento aprendido na internet: tudo tem que caber no tempo da tela (sem 2ª tentativa se não der)
+    const limite = aprendizado ? 15000 : 2 * TEMPO_IA;
     for (let tentativa = 0; tentativa < 2; tentativa++) {
-        const j = jsonDoTexto(await perguntarIA(pedido, { regra: true }));
+        const resta = limite - (Date.now() - inicio);
+        if (tentativa > 0 && resta < 6000) break;
+        const j = jsonDoTexto(await perguntarIA(pedido, { regra: true, tempo: Math.min(TEMPO_IA, resta) }));
         if (j?.erro === "nao_e_exercicio") return res.status(422).json({ erro: "Isso não parece um exercício. Confira o nome e tente de novo." });
         const regra = validarRegra(j);
         if (regra) {
@@ -256,7 +346,7 @@ export default async function handler(req, res) {
     const pergunta = String(corpo.pergunta || "").trim().slice(0, 500);
     const analisar = corpo.analisarSerie === true;
     const resumo = limparResumo(corpo.resumo);
-    if (!querRegra && !pergunta && !(analisar && resumo)) return res.status(400).json({ erro: "Escreva a sua pergunta." });
+    if (!querRegra && corpo.acao !== "pesquisar" && !pergunta && !(analisar && resumo)) return res.status(400).json({ erro: "Escreva a sua pergunta." });
 
     try {
         const quem = await quemEsta(token);
@@ -266,13 +356,15 @@ export default async function handler(req, res) {
         const esporte = esporteDe(corpo.esporte);
         const limitacoes = txt(corpo.limitacoes, 1200);
         const aluno = txt(corpo.aluno, 60);
-        if (querRegra) return await regraDoExercicio(corpo.exercicio, esporte, quem.uid, res, limitacoes);
+        const aprendizado = txt(corpo.aprendizado, 1500);
+        if (corpo.acao === "pesquisar") return await pesquisarMovimento(corpo.exercicio, esporte, quem.uid, res);
+        if (querRegra) return await regraDoExercicio(corpo.exercicio, esporte, quem.uid, res, limitacoes, aprendizado);
 
         const restantes = contarUso(quem.uid);
         if (restantes < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
         const exercicio = txt(corpo.exercicio?.nome, 120);
         const mensagens = [
-            { role: "system", content: instrucoes(primeiro(quem.nome), esporte, exercicio, resumo, aluno, limitacoes) },
+            { role: "system", content: instrucoes(primeiro(quem.nome), esporte, exercicio, resumo, aluno, limitacoes, aprendizado) },
             ...limparHistorico(corpo.historico),
             { role: "user", content: pergunta || "Terminei esta série. Como eu fui e o que devo corrigir na próxima?" }
         ];

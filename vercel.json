@@ -60,6 +60,9 @@
   "functions": {
     "api/sw.js": {
       "includeFiles": "{index.html,manifest.webmanifest,assets/**,api/_sw-base.js}"
+    },
+    "api/vandinho.js": {
+      "maxDuration": 60
     }
   }
 }

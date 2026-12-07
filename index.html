@@ -17,8 +17,8 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=8">
-    <script type="module" src="./assets/js/app.js?v=8"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=10">
+    <script type="module" src="./assets/js/app.js?v=10"></script>
 </head>
 <body>
 
@@ -81,7 +81,7 @@
         <section class="lp-secao" id="lp-como">
             <h2>Como funciona</h2>
             <ol class="lp-passos">
-                <li><span>1</span><h3>Escolha o esporte e o movimento</h3><p>Da lista ou digite qualquer outro. Antes do primeiro treino, você responde uma anamnese rápida.</p></li>
+                <li><span>1</span><h3>Escolha o esporte e o movimento</h3><p>Da lista, ou use o Movimento livre: o Vandinho pesquisa qualquer exercício na internet e aprende. Antes do primeiro treino, você responde uma anamnese rápida.</p></li>
                 <li><span>2</span><h3>Treine na frente da câmera</h3><p>Ao vivo, com correção por voz, ou envie um vídeo gravado de até 30 segundos.</p></li>
                 <li><span>3</span><h3>Receba a correção</h3><p>O Vandinho explica o que ajustar, gera um PDF com prints do vídeo e mostra a sua evolução de um teste para o outro.</p></li>
             </ol>
@@ -93,7 +93,7 @@
             <div class="lp-tabela-caixa">
                 <table class="lp-tabela">
                     <caption>Esportes e movimentos</caption>
-                    <thead><tr><th scope="col">Esporte</th><th scope="col">Movimentos prontos (dá para digitar outros)</th></tr></thead>
+                    <thead><tr><th scope="col">Esporte</th><th scope="col">Movimentos prontos (e o Movimento livre para qualquer outro)</th></tr></thead>
                     <tbody>
                     <tr><th scope="row"><i class="fa-solid fa-dumbbell"></i> Musculação</th><td>agachamento livre e de frente, supino reto, levantamento terra, remada curvada, desenvolvimento, elevação lateral, afundo, stiff, rosca direta, flexão, prancha, postura em pé</td></tr>
                     <tr><th scope="row"><i class="fa-solid fa-bolt"></i> Funcional</th><td>burpee, agachamento com salto, afundo alternado, kettlebell swing, mountain climber, polichinelo, thruster, wall ball, flexão, prancha</td></tr>
@@ -515,16 +515,13 @@
                 <h2 id="po-esporte-nome">Esporte</h2>
             </div>
             <p class="po-aviso-esporte" id="po-aviso-esporte" hidden></p>
-            <p class="po-intro muted">Escolha o movimento ou digite outro.</p>
+            <p class="po-intro muted">Escolha o movimento. Para qualquer outro exercício, toque em <b>Movimento livre</b>: o Vandinho pesquisa e aprende.</p>
             <div class="po-exercicios" id="po-exercicios" role="group" aria-label="Movimento"></div>
-            <form class="po-outro" id="po-outro">
-                <input type="text" id="po-outro-nome" maxlength="80" placeholder="Outro movimento deste esporte" aria-label="Outro movimento" autocomplete="off">
-                <button type="submit" class="btn btn-secundario" aria-label="Usar este movimento"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
-            </form>
             <div class="po-escolhido" id="po-escolhido" hidden>
                 <small>Movimento</small>
                 <strong id="po-escolhido-nome"></strong>
                 <p id="po-escolhido-modo"></p>
+                <ol class="po-escolhido-fontes" id="po-escolhido-fontes" hidden></ol>
                 <button type="button" id="po-escolhido-sair" aria-label="Escolher outro movimento"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="po-modos" role="tablist" aria-label="Como analisar">
@@ -595,6 +592,42 @@
 </div>
 
 <div class="aviso-flutuante" id="aviso" role="status" hidden></div>
+
+<!-- Movimento livre: a IA pesquisa na internet e aprende o exercício (até 40 s) -->
+<div class="aprender" id="aprender" role="dialog" aria-modal="true" aria-labelledby="aprender-titulo" hidden>
+    <div class="aprender-caixa">
+        <div id="aprender-pergunta">
+            <div class="aprender-topo">
+                <img src="./assets/img/vandinho.svg" alt="" width="56" height="56">
+                <div><small id="aprender-esporte"></small><h2 id="aprender-titulo">Movimento livre</h2></div>
+            </div>
+            <p class="muted">Qual exercício você vai fazer? O Vandinho pesquisa na internet, aprende o movimento em até <b>40 segundos</b> e depois corrige a sua execução pela câmera.</p>
+            <form class="form" id="form-aprender" novalidate>
+                <label>Qual é o exercício?
+                    <input type="text" id="aprender-nome" maxlength="80" autocomplete="off" placeholder="Ex.: hip thrust, kettlebell snatch, bananeira">
+                </label>
+                <p class="msg" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primario"><i class="fa-solid fa-wand-magic-sparkles"></i> Pesquisar e aprender</button>
+                <button type="button" class="btn btn-secundario" data-aprender-fechar>Cancelar</button>
+            </form>
+        </div>
+        <div class="aprender-progresso" id="aprender-progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="aprender-mov-titulo" hidden>
+            <div class="aprender-anel" id="aprender-anel"><strong id="aprender-pct">0%</strong><small>aprendizado</small></div>
+            <h2 id="aprender-mov-titulo"><span id="aprender-verbo">Aprendendo</span> <span id="aprender-mov"></span></h2>
+            <p class="aprender-fase" id="aprender-fase" aria-live="polite"></p>
+            <div class="aprender-barra"><span id="aprender-barra"></span></div>
+            <small class="aprender-tempo" id="aprender-tempo"></small>
+            <h3><i class="fa-solid fa-book-open"></i> Referências pesquisadas</h3>
+            <ol class="aprender-fontes" id="aprender-fontes"></ol>
+            <p class="aprender-fontes-vazio muted" id="aprender-fontes-vazio"></p>
+            <p class="aprender-resumo" id="aprender-resumo" hidden></p>
+            <div class="aprender-acoes">
+                <button type="button" class="btn btn-secundario" id="aprender-cancelar">Cancelar</button>
+                <button type="button" class="btn btn-primario" id="aprender-pronto" hidden><i class="fa-solid fa-play"></i> Analisar o movimento</button>
+            </div>
+        </div>
+    </div>
+</div>
 <div class="pwa-atualizar" id="pwa-atualizar" role="status" hidden>
     <span><i class="fa-solid fa-rotate"></i> Nova versão do Vandinho</span>
     <button type="button" class="btn btn-primario" id="pwa-atualizar-btn">Atualizar</button>
