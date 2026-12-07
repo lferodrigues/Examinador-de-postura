@@ -32,23 +32,6 @@
       ]
     },
     {
-      "source": "/sw.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache"
-        },
-        {
-          "key": "Service-Worker-Allowed",
-          "value": "/"
-        },
-        {
-          "key": "Content-Type",
-          "value": "text/javascript; charset=utf-8"
-        }
-      ]
-    },
-    {
       "source": "/manifest.webmanifest",
       "headers": [
         {
@@ -67,5 +50,16 @@
       "path": "/api/limpeza",
       "schedule": "17 6 * * *"
     }
-  ]
+  ],
+  "rewrites": [
+    {
+      "source": "/sw.js",
+      "destination": "/api/sw"
+    }
+  ],
+  "functions": {
+    "api/sw.js": {
+      "includeFiles": "{index.html,manifest.webmanifest,assets/**,api/_sw-base.js}"
+    }
+  }
 }

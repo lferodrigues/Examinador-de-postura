@@ -71,9 +71,9 @@ Para atualizar, edite o texto e a data em `assets/js/esportes.js`.
 - **Atalhos:** segurando o ícone do app (Android), dá para abrir direto Musculação, Corrida, Beach tennis ou Muay thai.
 - **Mais rápido:** os arquivos do app, o Firebase, o MediaPipe e o modelo do corpo ficam guardados no aparelho depois do primeiro uso.
 - **Sem internet:** o app abre a última versão guardada. O login, a IA e o salvamento dos vídeos precisam de internet.
-- **Versão nova:** quando você publica uma mudança, aparece **Nova versão do Vandinho → Atualizar**. O app nunca recarrega sozinho (para não cortar uma gravação).
+- **Versão nova, sem fazer nada:** quem entrega o `/sw.js` é a função `api/sw.js`. A versão é uma impressão digital (SHA-256) de todos os arquivos do app (`index.html`, `manifest.webmanifest` e a pasta `assets`), e a lista de arquivos guardados é montada lendo o `index.html` e os `import` dos módulos. Então **toda publicação que muda o app vira uma versão nova sozinha**: quem tem o app instalado vê **Nova versão do Vandinho → Atualizar**. O app nunca recarrega sozinho (para não cortar uma gravação).
 
-Ao mudar arquivos do app, aumente o `?v=` do arquivo (em `index.html` ou nos `import`), atualize a lista `ESSENCIAIS` e aumente `VERSAO` em `sw.js`.
+Ao mudar um módulo, continue aumentando o `?v=` dele (em `index.html` ou nos `import`): isso vale para quem abre pelo navegador sem o app instalado.
 
 ### Desempenho
 
@@ -83,7 +83,6 @@ O detector roda no processador do celular. Para a câmera não travar, ele roda 
 
 ```
 manifest.webmanifest        nome, ícones, cores e atalhos do app instalado (PWA)
-sw.js                       service worker: cache do app e das bibliotecas, funcionamento sem internet
 assets/img/icones/          ícones do app (192, 512, maskable e Apple)
 index.html                  telas: login, cadastro, recuperar senha, confirmar e-mail, esportes, análise e player
 assets/css/app.css          estilos
@@ -103,6 +102,8 @@ api/_auth.js                confere o login do Firebase (usado pelas funções)
 api/vandinho.js             POST /api/vandinho  chat e regra de movimento
 api/video.js                POST/DELETE /api/video  guarda e apaga vídeo e PDF no Vercel Blob (30 dias)
 api/limpeza.js              GET /api/limpeza  rotina diária que apaga o que passou de 30 dias
+api/sw.js                   GET /sw.js  service worker do PWA, com versão e lista de arquivos automáticas
+api/_sw-base.js             modelo do service worker: cache do app e das bibliotecas, funcionamento sem internet
 api/foto.js                 POST /api/foto  converte a foto para WebP (só para o Safari)
 database.rules.json         regras do Realtime Database
 testes/                     testes automáticos (node --test)
@@ -173,7 +174,7 @@ A rotina de limpeza roda todo dia às 6h17 (UTC), configurada em `vercel.json`. 
 ## Testar
 
 ```bash
-npm test                 # regras, esportes, PDF, perfil e as funções (Firebase, IA e Blob simulados, sem internet)
+npm test                 # regras, esportes, PDF, perfil, service worker e as funções (Firebase, IA e Blob simulados, sem internet)
 npx vercel dev           # roda o site e as funções em http://localhost:3000 (com as variáveis da Vercel)
 ```
 
