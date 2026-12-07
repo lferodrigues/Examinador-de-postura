@@ -6,7 +6,7 @@
 //   abrirVandinho(pergunta?)  fecharVandinho()  mostrarBotao(true|false)  limparVandinho()
 //   perguntarVandinho(texto, { analisarSerie })   manda a pergunta e devolve a resposta (texto)
 //   buscarRegra({ nome })                         regra de correção pela câmera de qualquer exercício
-import { usuarioAtual } from "./firebase.js?v=1";
+import { usuarioAtual } from "./firebase.js?v=2";
 
 const API = "/api/vandinho";
 export const FOTO = "./assets/img/vandinho.svg";
