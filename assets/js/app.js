@@ -191,7 +191,6 @@ function ligarFormularios() {
     for (const pref of ["cad", "perfil"]) {
         document.querySelectorAll(`input[name="${pref}-tipo"]`).forEach((r) => r.addEventListener("change", () => mostrarCampoCref(pref)));
     }
-    desenharEsportesDaLanding();
     const hoje = new Date().toISOString().slice(0, 10);
     $("cad-nascimento").max = hoje;
     $("perfil-nascimento").max = hoje;
@@ -248,15 +247,6 @@ function tipoMarcado(pref) {
 
 function mostrarCampoCref(pref) {
     $(pref + "-cref").closest("label").hidden = tipoMarcado(pref) !== "professor";
-}
-
-function desenharEsportesDaLanding() {
-    $("lp-esportes-lista").replaceChildren(...Object.values(ESPORTES).map((e) => {
-        const li = document.createElement("li");
-        li.innerHTML = `<i class="fa-solid ${e.icone}"></i><span></span>`;
-        li.querySelector("span").textContent = e.nome;
-        return li;
-    }));
 }
 
 async function sairDaConta() {

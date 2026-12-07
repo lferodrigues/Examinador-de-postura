@@ -17,8 +17,8 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=6">
-    <script type="module" src="./assets/js/app.js?v=6"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=7">
+    <script type="module" src="./assets/js/app.js?v=7"></script>
 </head>
 <body>
 
@@ -90,7 +90,22 @@
         <section class="lp-secao" id="lp-esportes">
             <h2>8 esportes, um personal</h2>
             <p class="lp-secao-sub">Cada esporte tem os seus movimentos, as dicas de câmera e uma base de técnica e regras atualizadas.</p>
-            <ul class="lp-esportes" id="lp-esportes-lista"></ul>
+            <div class="lp-tabela-caixa">
+                <table class="lp-tabela">
+                    <caption>Esportes e movimentos</caption>
+                    <thead><tr><th scope="col">Esporte</th><th scope="col">Movimentos prontos (dá para digitar outros)</th></tr></thead>
+                    <tbody>
+                    <tr><th scope="row"><i class="fa-solid fa-dumbbell"></i> Musculação</th><td>agachamento livre e de frente, supino reto, levantamento terra, remada curvada, desenvolvimento, elevação lateral, afundo, stiff, rosca direta, flexão, prancha, postura em pé</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-bolt"></i> Funcional</th><td>burpee, agachamento com salto, afundo alternado, kettlebell swing, mountain climber, polichinelo, thruster, wall ball, flexão, prancha</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-person-running"></i> Corrida</th><td>passada e cadência (conta <strong>passos por minuto</strong>), skipping alto, anfersen, dribling, postura de corrida</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-table-tennis-paddle-ball"></i> Beach tennis</th><td>forehand, backhand, saque, smash, voleio, bandeja, base e split step</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-hand-fist"></i> Muay thai</th><td>guarda e base, jab, direto, gancho, upper, chute circular, teep, joelhada, cotovelada</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-user-ninja"></i> Jiu-jitsu</th><td>fuga de quadril, ponte (upa), levantada técnica, sprawl, rolamento para trás, entrada de baiana, postura na guarda</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-drum"></i> Capoeira</th><td>ginga, meia-lua de frente, armada, queixada, martelo, au, negativa, esquiva, cocorinha</td></tr>
+                    <tr><th scope="row"><i class="fa-solid fa-person-swimming"></i> Natação</th><td>braçada do crawl e de costas (fora da água), streamline, pernada, rotação e respiração, saída</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <section class="lp-secao">
