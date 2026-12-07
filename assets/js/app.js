@@ -5,16 +5,20 @@ import {
     iniciarFirebase, aoMudarUsuario, entrarComEmail, cadastrar, enviarNovaSenha, entrarComProvedor, reenviarConfirmacao,
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
 } from "./firebase.js?v=3";
-import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=3";
-import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=4";
-import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=3";
+import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=4";
+import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=5";
+import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=4";
+import { configurarFichas, entrarNasFichas, sairDasFichas, prontoParaTreinar, alunoAtual, ehProfessor } from "./alunos.js?v=1";
+import { cpfValido, soDigitos, mascararCpf, formatarCpf } from "./ficha.js?v=1";
 import { ESPORTES } from "./esportes.js?v=1";
 import { iniciarPwa } from "./pwa.js?v=1";
-import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=1";
+import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=2";
 
 const $ = (id) => document.getElementById(id);
-const TELAS = ["carregando", "login", "cadastro", "recuperar", "verificar", "perfil", "app"];
-const ROTAS_SEM_LOGIN = { "#/cadastro": "cadastro", "#/recuperar": "recuperar" };
+const TELAS = ["carregando", "inicio", "login", "cadastro", "recuperar", "verificar", "perfil", "app"];
+const ROTAS_SEM_LOGIN = { "#/entrar": "login", "#/cadastro": "cadastro", "#/recuperar": "recuperar" };
+// Aberto pelo app instalado (PWA): vai direto para o login em vez da página inicial
+const VEIO_DO_APP = new URLSearchParams(location.search).get("origem") === "app" || matchMedia("(display-mode: standalone)").matches;
 
 let usuario = null;
 let appMontado = false;
@@ -36,16 +40,21 @@ function mostrar(nome) {
     if (campo && matchMedia("(min-width: 700px)").matches) campo.focus();
 }
 
-// Telas antes do login seguem o endereço (#/cadastro, #/recuperar), para o botão voltar funcionar
+// Telas antes do login seguem o endereço (#/entrar, #/cadastro, #/recuperar), para o botão voltar funcionar.
+// Sem nada no endereço: a página inicial (landing).
 function rotear() {
     if (usuario) return;
-    mostrar(ROTAS_SEM_LOGIN[location.hash] || "login");
+    const tela = ROTAS_SEM_LOGIN[location.hash];
+    if (tela) return mostrar(tela);
+    if (location.hash.startsWith("#lp-") && document.body.dataset.tela === "inicio") return; // âncoras da página inicial
+    mostrar(VEIO_DO_APP ? "login" : "inicio");
 }
 
 function ir(nome) {
-    const hash = nome === "login" ? "#/" : "#/" + nome;
+    const hash = nome === "inicio" ? "#/" : nome === "login" ? "#/entrar" : "#/" + nome;
     if (location.hash !== hash) location.hash = hash;
     else rotear();
+    window.scrollTo(0, 0);
 }
 
 let avisoTimer = 0;
@@ -113,8 +122,12 @@ function ligarFormularios() {
         if (errNasc) return mensagem(f, errNasc);
         if (senha.length < 8 || !/[a-zA-Z]/.test(senha) || !/\d/.test(senha)) return mensagem(f, "A senha precisa ter pelo menos 8 caracteres, com letras e números.");
         if (senha !== senha2) return mensagem(f, "As senhas não são iguais.");
+        const tipo = tipoMarcado("cad");
+        const cpf = soDigitos($("cad-cpf").value);
+        const cref = $("cad-cref").value.trim().slice(0, 20);
+        if (!cpfValido(cpf)) return mensagem(f, "CPF inválido. Confira os números.");
         if (!$("cad-aceite").checked) return mensagem(f, "Marque que você entendeu o aviso para continuar.");
-        cadastroPendente = { nome, whatsapp, nascimento, arquivo: fotoCadastro };
+        cadastroPendente = { nome, whatsapp, nascimento, tipo, cpf, cref, arquivo: fotoCadastro };
         try {
             const user = await ocupado(f.querySelector("[type=submit]"), () => cadastrar(nome, email, senha));
             await gravarCadastro(user);
@@ -174,6 +187,11 @@ function ligarFormularios() {
         $("cad-foto-vazia").hidden = true;
     });
     ["cad-whatsapp", "perfil-whatsapp"].forEach((id) => $(id).addEventListener("input", (e) => { e.target.value = mascararWhatsapp(e.target.value); }));
+    ["cad-cpf", "perfil-cpf"].forEach((id) => $(id).addEventListener("input", (e) => { if (!e.target.readOnly) e.target.value = mascararCpf(e.target.value); }));
+    for (const pref of ["cad", "perfil"]) {
+        document.querySelectorAll(`input[name="${pref}-tipo"]`).forEach((r) => r.addEventListener("change", () => mostrarCampoCref(pref)));
+    }
+    desenharEsportesDaLanding();
     const hoje = new Date().toISOString().slice(0, 10);
     $("cad-nascimento").max = hoje;
     $("perfil-nascimento").max = hoje;
@@ -202,9 +220,13 @@ function ligarFormularios() {
         if (!whatsapp) return mensagem(f, "Digite um WhatsApp válido, com DDD. Ex.: (32) 99999-9999.");
         const errNasc = validarNascimento(nascimento);
         if (errNasc) return mensagem(f, errNasc);
+        const tipo = perfil?.tipo || tipoMarcado("perfil");
+        const cpf = perfil?.cpf || soDigitos($("perfil-cpf").value);
+        const cref = $("perfil-cref").value.trim().slice(0, 20);
+        if (!cpfValido(cpf)) return mensagem(f, "CPF inválido. Confira os números.");
         const foto = fotoPerfil === undefined ? perfil?.foto || null : fotoPerfil;
         try {
-            perfil = await ocupado(f.querySelector("[type=submit]"), () => salvarPerfil(usuario, { nome, whatsapp, nascimento, foto }, perfil));
+            perfil = await ocupado(f.querySelector("[type=submit]"), () => salvarPerfil(usuario, { nome, whatsapp, nascimento, tipo, cpf, cref, foto }, perfil?.cpf ? perfil : perfil && { ...perfil, cpf: undefined, tipo: undefined }));
             entrarNoApp(usuario);
             aviso("Perfil salvo.");
         } catch (err) { mensagem(f, erroDoBanco(err)); }
@@ -220,7 +242,25 @@ function ligarFormularios() {
     document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) { $("menu").hidden = true; $("menu-usuario").setAttribute("aria-expanded", "false"); } });
 }
 
+function tipoMarcado(pref) {
+    return document.querySelector(`input[name="${pref}-tipo"]:checked`)?.value === "professor" ? "professor" : "aluno";
+}
+
+function mostrarCampoCref(pref) {
+    $(pref + "-cref").closest("label").hidden = tipoMarcado(pref) !== "professor";
+}
+
+function desenharEsportesDaLanding() {
+    $("lp-esportes-lista").replaceChildren(...Object.values(ESPORTES).map((e) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<i class="fa-solid ${e.icone}"></i><span></span>`;
+        li.querySelector("span").textContent = e.nome;
+        return li;
+    }));
+}
+
 async function sairDaConta() {
+    sairDasFichas();
     pararPostura();
     limparVandinho();
     await sair().catch(() => {});
@@ -229,8 +269,9 @@ async function sairDaConta() {
 
 /* =================== Perfil =================== */
 
-const erroDoBanco = (e) => (e?.code === "permission-denied"
-    ? "O banco recusou os dados. Confira os campos (e se as regras do Firestore foram publicadas)."
+const erroDoBanco = (e) => (e?.code === "cpf-em-uso" ? e.message
+    : /permission/i.test(e?.code || e?.message || "")
+    ? "O banco recusou os dados. Confira os campos (e se as regras do banco foram publicadas)."
     : e?.code === "unavailable" ? "Sem conexão com o banco. Confira a internet e tente de novo."
     : e?.message || "Não consegui salvar o perfil.");
 
@@ -241,7 +282,7 @@ async function gravarCadastro(user) {
     if (!dados) return;
     let foto = null;
     if (dados.arquivo) foto = await fotoDoArquivo(dados.arquivo).catch(() => null);
-    try { perfil = await salvarPerfil(user, { nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, foto }); }
+    try { perfil = await salvarPerfil(user, { nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, tipo: dados.tipo, cpf: dados.cpf, cref: dados.cref, foto }); }
     catch (e) { console.warn("perfil:", e); } // se falhar, a tela "Complete o seu perfil" pede de novo depois
 }
 
@@ -264,6 +305,21 @@ async function abrirPerfil(completar) {
     $("perfil-email").value = u.email || "";
     $("perfil-whatsapp").value = perfil?.whatsapp ? formatarWhatsapp(perfil.whatsapp) : "";
     $("perfil-nascimento").value = perfil?.nascimento || "";
+    // Tipo de conta e CPF: escolhidos uma vez (ligam as fichas); depois não mudam
+    const fixo = !!perfil?.cpf;
+    document.querySelectorAll('input[name="perfil-tipo"]').forEach((r) => { r.checked = r.value === (perfil?.tipo || "aluno"); r.disabled = fixo; });
+    $("perfil-cpf").value = perfil?.cpf ? formatarCpf(perfil.cpf) : "";
+    $("perfil-cpf").readOnly = fixo;
+    $("perfil-cpf-nota").textContent = fixo ? "(não dá para mudar)" : "(liga a sua ficha à do professor ou à dos seus alunos)";
+    $("perfil-cref").value = perfil?.cref || "";
+    mostrarCampoCref("perfil");
+    if (!fixo && soDigitos($("cad-cpf").value).length === 11) { // veio do cadastro e entrou pelo Google/Apple
+        $("perfil-cpf").value = $("cad-cpf").value;
+        document.querySelectorAll('input[name="perfil-tipo"]').forEach((r) => { r.checked = r.value === tipoMarcado("cad"); });
+        $("perfil-cref").value = $("cad-cref").value;
+        mostrarCampoCref("perfil");
+    }
+    if (completar && perfil && !perfil.cpf) $("perfil-sub").textContent = "Novo: diga se você é aluno ou professor e informe o seu CPF.";
     mostrarFotoPerfil(perfil?.foto || null);
     mostrar("perfil");
     // Primeiro acesso pelo Google/Apple: já traz a foto da conta, se o provedor liberar
@@ -293,10 +349,16 @@ function desenharEsportes() {
     }));
 }
 
+const VIEWS = ["view-alunos", "view-aluno-form", "view-anamnese", "view-esportes", "view-postura"];
+
+function mostrarView(id) {
+    if (id !== "view-postura") pararPostura();
+    VIEWS.forEach((v) => { $(v).hidden = v !== id; });
+    window.scrollTo(0, 0);
+}
+
 function mostrarEsportes() {
-    pararPostura();
-    $("view-postura").hidden = true;
-    $("view-esportes").hidden = false;
+    mostrarView("view-esportes");
     definirContexto({ esporte: null, exercicio: null, resumo: null });
     desenharEsportes();
     desenharMeusVideos();
@@ -304,10 +366,11 @@ function mostrarEsportes() {
 }
 
 function irParaEsporte(id) {
+    // Precisa de um aluno em foco com anamnese (professor) ou da anamnese do próprio aluno
+    if (!prontoParaTreinar(() => irParaEsporte(id))) return;
     esporteAtual = id;
     if (usuario) salvarEsporte(usuario.uid, id);
-    $("view-esportes").hidden = true;
-    $("view-postura").hidden = false;
+    mostrarView("view-postura");
     abrirEsporte(id);
     window.scrollTo(0, 0);
 }
@@ -325,13 +388,24 @@ function entrarNoApp(u) {
     iniciarVandinho({ nome });
     if (!appMontado) {
         appMontado = true;
-        configurarPostura({ aviso, voltar: mostrarEsportes, nome: () => perfil?.nome || usuario?.displayName || "", atualizarVideos: desenharMeusVideos });
+        configurarPostura({
+            aviso, voltar: mostrarEsportes, atualizarVideos: desenharMeusVideos,
+            nome: () => perfil?.nome || usuario?.displayName || "",
+            aluno: () => alunoAtual(), professor: () => ehProfessor()
+        });
+        configurarFichas({
+            aviso, mostrarView, mostrarEsportes,
+            // O Vandinho (chat e análise) sabe quem é o aluno e as limitações da anamnese
+            aoMudarAluno: (a, prof) => definirContexto({ aluno: prof && a ? a.nome : "", limitacoes: a?.limitacoes || "" })
+        });
     }
-    // Tela principal: escolha do esporte (o último usado fica marcado)
+    // Professor: lista de alunos. Aluno: a própria ficha (anamnese antes do 1º treino) e a escolha do esporte.
     lerEsporte(u.uid).then((e) => { if (!$("view-esportes").hidden) { esporteAtual = e; desenharEsportes(); } }).catch(() => {});
-    mostrarEsportes();
-    if (esporteDoAtalho && ESPORTES[esporteDoAtalho]) irParaEsporte(esporteDoAtalho);
+    const atalho = esporteDoAtalho;
     esporteDoAtalho = null;
+    entrarNasFichas(u, perfil).then(() => {
+        if (atalho && ESPORTES[atalho] && !$("view-esportes").hidden) irParaEsporte(atalho);
+    }).catch((e) => { console.warn("fichas:", e); aviso(erroDoBanco(e)); mostrarEsportes(); });
 }
 
 // Depois do login (e do e-mail confirmado): carrega o perfil; se faltar algo, pede antes de entrar

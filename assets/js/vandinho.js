@@ -16,12 +16,13 @@ const MAX_HISTORICO = 10;
 let iniciado = false;
 let nomeUsuario = "";
 let historico = [];       // [{ role: "user" | "assistant", content }]
-let contexto = { exercicio: null, resumo: null, esporte: null };
+let contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "" };
 let enviando = false;
 let el = {};
 
 const $ = (id) => document.getElementById(id);
 const primeiro = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const hashCurto = (t) => { let h = 0x811c9dc5; for (const c of String(t)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const chaveHistorico = () => "vd-conversa-" + (usuarioAtual()?.uid || "anon");
@@ -141,7 +142,7 @@ export function mostrarBotao(ver) {
 export function limparVandinho() {
     try { sessionStorage.removeItem(chaveHistorico()); } catch { /* sem armazenamento */ }
     historico = [];
-    contexto = { exercicio: null, resumo: null, esporte: null };
+    contexto = { exercicio: null, resumo: null, esporte: null, aluno: "", limitacoes: "" };
     if (iniciado) { fecharVandinho(); desenharLista(); definirContexto({}); }
 }
 
@@ -149,6 +150,9 @@ export function definirContexto(c) {
     if ("esporte" in c) contexto.esporte = ESPORTES[c.esporte] ? c.esporte : null;
     if ("exercicio" in c) contexto.exercicio = c.exercicio?.nome ? { nome: String(c.exercicio.nome).slice(0, 120) } : null;
     if ("resumo" in c) contexto.resumo = c.resumo || null;
+    // Aluno em foco (professor acompanhando) e limitações da anamnese: a IA adapta as respostas
+    if ("aluno" in c) contexto.aluno = String(c.aluno || "").slice(0, 60);
+    if ("limitacoes" in c) contexto.limitacoes = String(c.limitacoes || "").slice(0, 1200);
     if (!iniciado) return;
     const ex = contexto.exercicio;
     $("vd-contexto").hidden = !ex;
@@ -202,6 +206,7 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
     try {
         const d = await chamarApi({
             pergunta: texto, analisarSerie, esporte: contexto.esporte, exercicio: contexto.exercicio, resumo: contexto.resumo,
+            aluno: contexto.aluno || undefined, limitacoes: contexto.limitacoes || undefined,
             historico: historico.slice(-MAX_HISTORICO)
         });
         pensando.remove();
@@ -221,10 +226,11 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
 }
 
 // Regra de correção pela câmera de qualquer exercício (montada pela IA no servidor; guardada no aparelho)
-export async function buscarRegra(exercicio, esporte = contexto.esporte) {
-    const chave = "vd-regra-v2-" + (esporte || "") + "-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-");
+// limitacoes: texto da anamnese; com lesão, a IA monta uma regra adaptada (guardada à parte)
+export async function buscarRegra(exercicio, esporte = contexto.esporte, limitacoes = "") {
+    const chave = "vd-regra-v2-" + (esporte || "") + "-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-") + (limitacoes ? "-" + hashCurto(limitacoes) : "");
     try { const g = JSON.parse(localStorage.getItem(chave) || "null"); if (g?.movimento || g?.checagens) return g; } catch { /* sem armazenamento */ }
-    const d = await chamarApi({ acao: "regra", esporte, exercicio: { nome: exercicio.nome } });
+    const d = await chamarApi({ acao: "regra", esporte, exercicio: { nome: exercicio.nome }, limitacoes: limitacoes || undefined });
     if (!d.regra) throw new Error("Não consegui preparar a correção deste exercício.");
     try { localStorage.setItem(chave, JSON.stringify(d.regra)); } catch { /* sem armazenamento */ }
     return d.regra;

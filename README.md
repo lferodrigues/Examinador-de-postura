@@ -2,6 +2,12 @@
 
 App web que usa a **câmera do celular** para corrigir a execução dos movimentos, com o **Vandinho**, um personal virtual com inteligência artificial.
 
+- **Página inicial (landing):** quem abre o site vê a apresentação do projeto (como funciona, esportes, recursos, professores e quem projetou, com link para [feliperodrigues.net](https://feliperodrigues.net)). O botão **Entrar**, no topo, leva para o login. Pelo app instalado, abre direto no login.
+- **Aluno ou professor:** no cadastro, a pessoa diz o que é e informa o **CPF**.
+  - **Professor:** botão **Alunos** no topo, cadastra quantos alunos quiser, abre a ficha de cada um e treina com ele.
+  - **Aluno:** vê só a própria ficha.
+  - A ficha do aluno é ligada ao **CPF**: se o aluno tem login e também passa por consultoria com um professor, os dois veem a mesma anamnese e o mesmo histórico (com a autorização do aluno).
+- **Anamnese antes de treinar:** lesões (onde, lado, atual ou antiga, dor), cirurgias, condições de saúde, remédios e **PAR-Q**. A IA **adapta a correção** às lesões (amplitude menor, checagens que protegem a região) e leva as limitações em conta no chat e na análise.
 - Ao entrar, a pessoa escolhe o **esporte**: Musculação, Funcional, Corrida, Beach tennis, Muay thai, Jiu-jitsu, Capoeira ou Natação. Depois escolhe um movimento da lista **ou digita outro** daquele esporte.
 - Dois modos:
   - **Ao vivo:** apoia o celular e faz a série. O app desenha o esqueleto (verde = certo, vermelho = erro), conta as repetições e corrige **na hora**, na tela e **por voz**. A série é gravada (até 30 s).
@@ -12,7 +18,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 - **Histórico e evolução:** cada análise fica guardada no sistema. Na próxima vez que a pessoa fizer o mesmo movimento, o app compara com o teste anterior e mostra a evolução na tela, o Vandinho comenta o que melhorou e o que piorou, e o PDF traz a tabela **antes × agora** e o gráfico dos últimos testes.
 - O Vandinho tem uma **base de conhecimento de cada esporte** (técnica, erros comuns e regras atuais de competição) e responde dúvidas no chat.
 - **App instalável (PWA):** dá para instalar na tela inicial do celular (Android e iPhone) e do computador. Abre em tela cheia, com ícone próprio e atalhos para os esportes.
-- Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento e **foto em WebP**.
+- Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento, **foto em WebP**, tipo de conta e CPF.
 
 ## Como funciona
 
@@ -26,6 +32,8 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 | PDF com prints | No celular, sem biblioteca externa | `assets/js/relatorio.js`, `assets/js/pdf.js` |
 | Guardar vídeo e PDF por 30 dias | Função da Vercel → **Vercel Blob** | `api/video.js`, `api/limpeza.js` |
 | Chat do Vandinho e regra de um movimento novo | Navegador → função da Vercel → IA | `assets/js/vandinho.js` → `api/vandinho.js` |
+| Página inicial (landing) e telas de login | Navegador | `index.html`, `assets/js/app.js` |
+| Professor e alunos, ficha pelo CPF, anamnese | Navegador → Realtime Database (`alunos/{cpf}`, `professores/{uid}`) | `assets/js/alunos.js`, `assets/js/ficha.js`, `assets/js/anamnese.js` |
 | Perfil, último esporte e lista de vídeos | Navegador → Realtime Database (`usuarios/{uid}`) | `assets/js/perfil.js`, `database.rules.json` |
 | Foto em WebP | No navegador; no Safari, que não gera WebP, a função converte | `assets/js/perfil.js` → `api/foto.js` |
 
@@ -76,14 +84,34 @@ Para atualizar, edite o texto e a data em `assets/js/esportes.js`.
 
 Ao mudar um módulo, continue aumentando o `?v=` dele (em `index.html` ou nos `import`): isso vale para quem abre pelo navegador sem o app instalado.
 
+### Professores, alunos e CPF
+
+| Situação | O que acontece |
+|---|---|
+| Professor cadastra um aluno com CPF novo | A ficha nasce ligada ao professor. Depois vem a anamnese. |
+| Esse aluno cria login depois, com o mesmo CPF | A conta dele assume a ficha **se o e-mail confirmado for o mesmo** que o professor colocou no cadastro. Os dois passam a ver a mesma anamnese e o mesmo histórico. Com e-mail diferente, o app avisa o aluno para pedir ao professor que corrija o e-mail. |
+| Aluno com login cria a própria ficha | Na primeira entrada, a ficha é criada e a anamnese é obrigatória antes do primeiro treino. |
+| Professor cadastra um CPF que já tem ficha | O professor não vê nada: o app envia um **pedido**. O aluno vê "Fulano quer acompanhar os seus treinos" e escolhe **Aceitar** ou **Recusar**. |
+| O aluno quer tirar um professor | Na ficha, **Remover**: o professor perde o acesso. O professor também pode tirar o aluno da lista. |
+
+- O tipo de conta (aluno ou professor) e o CPF são escolhidos uma vez e não mudam depois. Cada CPF só pode estar em uma conta.
+- O CPF é conferido pelos dígitos verificadores, mas não é consultado na Receita.
+- Na lista do professor, o CPF aparece mascarado (`529.***.***-25`).
+- **Adaptação às lesões:**
+  - Com lesão na anamnese, cada movimento usa uma regra montada pela IA para aquele aluno, guardada à parte para cada conjunto de limitações. Se a IA falhar, vale a regra padrão, com aviso.
+  - O chat e a análise recebem o texto das limitações; o PDF mostra "Correção adaptada para: ...".
+- PAR-Q com algum "sim": a ficha avisa que é recomendado ter **liberação médica**.
+- A lógica fica em `assets/js/alunos.js` (telas), `assets/js/ficha.js` (escritas no banco, pelo CPF) e `assets/js/anamnese.js` (anamnese e texto das limitações).
+
 ### Histórico e evolução
 
-- Ao fim de cada análise, o app grava um resumo em `usuarios/{uid}/historico`: esporte, movimento, modo, repetições, % sem erro (ou % do tempo em boa posição), amplitude média, passos por minuto e os erros com a frequência. **Não tem vídeo nem imagem**, e o resumo **não apaga depois de 30 dias** (os vídeos apagam).
+- Ao fim de cada análise, o app grava um resumo na ficha do aluno, em `alunos/{cpf}/historico` (com quem fez a análise e o link do PDF): esporte, movimento, modo, repetições, % sem erro (ou % do tempo em boa posição), amplitude média, passos por minuto e os erros com a frequência. **Não tem vídeo nem imagem**, e o resumo **não apaga depois de 30 dias** (os vídeos apagam).
 - Ao escolher um movimento já testado, aparece **"Último teste (dd/mm): ..."**.
 - No teste seguinte do mesmo movimento, o resultado mostra **Evolução desde o último teste**:
   - cada medida antes e agora, marcada como melhorou, piorou ou igual (amplitude: depende do movimento; por exemplo, no agachamento descer mais é melhor);
   - os erros **corrigidos**, os que **apareceram** e os que continuam, com a frequência antes e agora.
 - O **Vandinho** recebe essa comparação e começa a resposta pela evolução.
+- Na ficha, o botão **Histórico** lista as últimas análises (de quem treinou e do professor), com o PDF enquanto ele estiver salvo.
 - O **PDF** ganha a seção "Evolução desde o último teste", com a tabela e o gráfico de barras dos últimos 8 testes daquele movimento. No primeiro teste, o PDF avisa que o próximo vai mostrar a evolução.
 - A lógica fica em `assets/js/historico.js`, que não depende do Firebase e tem testes no Node.
 
@@ -96,10 +124,13 @@ O detector roda no processador do celular. Para a câmera não travar, ele roda 
 ```
 manifest.webmanifest        nome, ícones, cores e atalhos do app instalado (PWA)
 assets/img/icones/          ícones do app (192, 512, maskable e Apple)
-index.html                  telas: login, cadastro, recuperar senha, confirmar e-mail, esportes, análise e player
+index.html                  página inicial e telas: login, cadastro, recuperar senha, confirmar e-mail, alunos, anamnese, esportes, análise e player
 assets/css/app.css          estilos
 assets/img/vandinho.svg     avatar do Vandinho (também é o ícone da aba)
-assets/js/app.js            entrada: login, perfil e tela dos esportes
+assets/js/app.js            entrada: página inicial, login, perfil (aluno ou professor, CPF) e tela dos esportes
+assets/js/alunos.js         professor (botão Alunos, lista, cadastro, pedidos), ficha do aluno e anamnese
+assets/js/ficha.js          CPF (validação e máscaras) e as escritas no banco que ligam aluno, professor e ficha
+assets/js/anamnese.js       perguntas da anamnese (lesões, condições, PAR-Q) e o texto das limitações para a IA
 assets/js/esportes.js       os 8 esportes: movimentos, dicas de câmera e base de conhecimento
 assets/js/pwa.js            registra o service worker, botão de instalar e aviso de versão nova
 assets/js/firebase.js       configuração do Firebase, Authentication, Analytics e mensagens de erro
@@ -119,7 +150,7 @@ api/sw.js                   GET /sw.js  service worker do PWA, com versão e lis
 api/_sw-base.js             modelo do service worker: cache do app e das bibliotecas, funcionamento sem internet
 api/foto.js                 POST /api/foto  converte a foto para WebP (só para o Safari)
 database.rules.json         regras do Realtime Database
-testes/                     testes automáticos (node --test)
+testes/                     testes automáticos (node --test); _regras.mjs avalia as regras do banco sem emulador
 ```
 
 Sem etapa de build: HTML, CSS e JavaScript puro. A Vercel só instala `@vercel/blob` e `sharp` para as funções. As bibliotecas do navegador vêm de CDN (Firebase 13.4.0, MediaPipe tasks-vision 0.10.14, Font Awesome).
@@ -147,15 +178,28 @@ Estrutura:
 
 ```
 usuarios/{uid}/
-  perfil/   nome, email, whatsapp (+55…), nascimento (AAAA-MM-DD), foto (WebP em base64), provedor, criadoEm, atualizadoEm
+  perfil/   nome, email, whatsapp (+55…), nascimento (AAAA-MM-DD), foto (WebP em base64), provedor,
+            tipo ("aluno" ou "professor"), cpf (11 dígitos), cref (professor, opcional), criadoEm, atualizadoEm
   esporte   último esporte escolhido (ex.: "muay-thai")
-  videos/{id}/  url, pdf, esporte, movimento, modo ("gravado" ou "aovivo"), duracaoSeg, repeticoes, analise, criadoEm, expiraEm
+  videos/{id}/  url, pdf, esporte, movimento, modo, duracaoSeg, repeticoes, analise, aluno (CPF) e alunoNome se foi o professor, criadoEm, expiraEm
+cpfs/{cpf}  uid da conta dona do CPF (um CPF por conta)
+alunos/{cpf}/                         a ficha do aluno
+  dados/       nome, email, whatsapp, nascimento, criadoPor, criadoEm
+  conta        uid do próprio aluno, quando ele tem login
+  professores/{uid}  nome, desde      quem acompanha o aluno
+  pedidos/{uid}      nome, email, criadoEm   professor pedindo para acompanhar
+  anamnese/    objetivo, nivel, lesao, lesoes/{l0..}: { regiao, lado, quando, dor, descricao }, cirurgia, condicoes/{...},
+               outrasCondicoes, medicamentos, parq/{p1..p7}, observacoes, consentimento, atualizadoEm, atualizadoPor, atualizadoPorNome
   historico/{id}/  esporte, chave ("esporte:movimento"), movimento, modo, tipo, repeticoes, semErro, aproveitamento (%),
-                   amplitude, passosPorMinuto, tempoBomSeg, erros/{e0..e5}: { texto, n }, criadoEm   (fica guardado)
+                   amplitude, passosPorMinuto, tempoBomSeg, erros/{e0..e5}: { texto, n }, por, porNome, pdf, expiraEm, adaptado, criadoEm
+professores/{uid}/
+  alunos/{cpf}     nome, desde        a lista do botão Alunos
+  pendentes/{cpf}  nome, criadoEm     pedidos enviados
 ```
 
-- O histórico tem um índice por `chave` (`.indexOn` nas regras), para o app achar rápido os testes de um movimento.
-- **Só o dono lê e grava os próprios dados.** O banco recusa campos fora da lista, WhatsApp e data em formato errado, foto que não seja WebP, e-mail diferente do da conta e link de vídeo que não seja da pasta da própria pessoa no Vercel Blob.
+- **Quem vê a ficha de um aluno:** o próprio aluno (`conta`) e os professores em `professores/`. Ninguém mais. Um professor só entra na ficha criando um CPF novo ou com o aceite do aluno.
+- O histórico tem um índice por `chave` (`.indexOn` nas regras), para o app achar rápido os testes de um movimento. O histórico não pode ser apagado pelo app.
+- **Perfil e vídeos:** só o dono lê e grava. O banco recusa campos fora da lista, WhatsApp e data em formato errado, foto que não seja WebP, e-mail diferente do da conta e link de vídeo que não seja da pasta da própria pessoa no Vercel Blob.
 - A foto (256 × 256, de 15 a 40 KB) fica dentro do perfil, então não precisa do Firebase Storage.
 
 ### 3. IA (GroqCloud)
@@ -190,9 +234,11 @@ A rotina de limpeza roda todo dia às 6h17 (UTC), configurada em `vercel.json`. 
 ## Testar
 
 ```bash
-npm test                 # regras, esportes, histórico e evolução, PDF, perfil, service worker e as funções (Firebase, IA e Blob simulados, sem internet)
+npm test                 # regras do banco (cenários de professor e aluno), regras dos movimentos, esportes, histórico, PDF, perfil, service worker e as funções (Firebase, IA e Blob simulados, sem internet)
 npx vercel dev           # roda o site e as funções em http://localhost:3000 (com as variáveis da Vercel)
 ```
+
+As regras do banco são testadas por um avaliador local (`testes/_regras.mjs`), que roda as regras de `database.rules.json` nos cenários de professor e aluno, sem emulador. Ele cobre o que o arquivo usa, mas não é o Firebase: depois de publicar as regras, faça um teste rápido no app.
 
 Para testar no celular, use o endereço da Vercel (a câmera só funciona em **HTTPS**).
 
@@ -200,7 +246,8 @@ Para testar no celular, use o endereço da Vercel (a câmera só funciona em **H
 
 - **Análise:** a detecção do corpo acontece no aparelho. Para a IA vão só o esporte, o nome do movimento, os números da série e as mensagens do chat.
 - **Vídeo salvo:** o vídeo com as correções e o PDF ficam no Vercel Blob por 30 dias, com link aleatório (quem tem o link consegue abrir). A pessoa pode apagar antes em **Meus vídeos**. Pela LGPD, a política de privacidade deve dizer isso: o que é guardado, por quanto tempo e como apagar.
-- **Histórico:** os resumos das análises (só números e nomes dos erros) ficam guardados sem prazo, para mostrar a evolução. Pela LGPD, a política de privacidade deve dizer isso e como pedir para apagar (no console do Firebase, apague `usuarios/{uid}/historico`).
+- **Histórico:** os resumos das análises (só números e nomes dos erros) ficam guardados sem prazo, para mostrar a evolução. Pela LGPD, a política de privacidade deve dizer isso e como pedir para apagar (no console do Firebase, apague `alunos/{cpf}/historico`).
+- **CPF e anamnese:** o CPF é dado pessoal e a anamnese é **dado de saúde (dado sensível na LGPD)**. A anamnese só é salva com a autorização marcada (consentimento), e só o aluno e os professores ligados a ele leem. A política de privacidade deve explicar o uso, o compartilhamento com o professor e como pedir para apagar (no console: `alunos/{cpf}` e `cpfs/{cpf}`).
 - **Dados pessoais** (WhatsApp, data de nascimento, foto): ficam no Realtime Database e só o dono acessa pelo app. Para menores de 18 anos, a lei pede o consentimento de um responsável.
 - **Firebase Analytics:** está ligado e conta visitas e uso; mencione na política de privacidade.
 - **Funções:** conferem o token de login no Firebase em toda chamada, recusam e-mail não confirmado e aplicam limites diários. Esses limites ficam na memória da função: são um freio contra abuso, não uma conta exata.

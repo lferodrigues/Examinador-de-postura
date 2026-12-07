@@ -6,7 +6,8 @@
 //             "resumo": {...série medida pela câmera...}, "analisarSerie": true|false }
 //           200 -> { "resposta": "texto", "restantes": 57 }
 //
-//   Regra:  { "acao": "regra", "esporte": "musculacao", "exercicio": { "nome": "Supino reto" } }
+//           Opcionais: "aluno": "nome" (professor acompanhando), "limitacoes": "texto da anamnese" (lesões etc.)
+//   Regra:  { "acao": "regra", "esporte": "musculacao", "exercicio": { "nome": "Supino reto" }, "limitacoes"?: "..." }
 //           200 -> { "regra": {...} }   regra de correção pela câmera de qualquer exercício
 //           (assets/js/postura-regras.js -> exercicioDaRegra). A IA monta uma vez por exercício; fica guardada
 //           na memória da função e no aparelho do aluno.
@@ -98,11 +99,11 @@ async function perguntarIA(mensagens, opcoes) {
 
 /* =================== Chat =================== */
 
-function instrucoes(nome, esporte, exercicio, resumo) {
+function instrucoes(nome, esporte, exercicio, resumo, aluno = "", limitacoes = "") {
     const e = ESPORTES[esporte];
     return [
         "Seu nome é Vandinho, \"o seu personal\": um treinador virtual, próximo, animado e direto, sem exagerar nas gírias. Você conhece musculação, treino funcional, corrida, beach tennis, muay thai, jiu-jitsu, capoeira e natação." +
-            (nome ? ` Você está conversando com ${nome}.` : ""),
+            (aluno ? ` Você está conversando com o professor ${nome || ""}, que acompanha o aluno ${aluno}; a análise é do aluno.` : nome ? ` Você está conversando com ${nome}.` : ""),
         "Você tira dúvidas sobre técnica, execução, respiração, aquecimento, postura e regras do esporte, e comenta os movimentos que o app mede pela câmera do celular (ao vivo ou em um vídeo gravado de até 30 s): ângulos das articulações, repetições, erros detectados. Você recebe só números e textos, nunca a imagem.",
         e ? `Esporte escolhido: ${e.nome}. Base de conhecimento (revisada em ${ATUALIZADO_EM}; use-a como referência principal e não invente regras ou números fora dela):\n${e.conhecimento}` : "",
         "Regras:",
@@ -115,6 +116,8 @@ function instrucoes(nome, esporte, exercicio, resumo) {
         "- Não faça diagnóstico nem prescrição médica ou de suplementos/remédios. Dor, tontura, falta de ar ou lesão: oriente parar o exercício e procurar um profissional de saúde.",
         "- Se perguntarem sobre regras de competição, responda com o que está na base e diga a data da revisão; se não estiver na base, diga que é melhor conferir no site da federação.",
         "- Assuntos fora de esporte, exercício e hábitos saudáveis: diga em uma frase que você só ajuda com o treino.",
+        limitacoes ? "Anamnese do aluno (limitações; leve em conta em TODA resposta): " + limitacoes : "",
+        limitacoes ? "- Com lesão ou limitação: adapte a orientação ao caso (amplitude menor, sem carga ou impacto na região, variação mais segura, ritmo controlado) e diga em uma frase o que foi adaptado. Se o movimento for arriscado para essa lesão, diga isso e sugira uma alternativa. Se o PAR-Q tiver resposta sim, lembre da liberação médica. Dor durante o movimento: parar. Não faça diagnóstico." : "",
         exercicio ? "Movimento em foco: " + exercicio : "",
         resumo ? "Dados da última série medida pelo app (JSON):\n" + resumo : ""
     ].filter(Boolean).join("\n");
@@ -202,16 +205,17 @@ function jsonDoTexto(t) {
 
 const regras = new Map(); // exercício -> regra (memória da função)
 
-async function regraDoExercicio(exercicio, esporte, uid, res) {
+async function regraDoExercicio(exercicio, esporte, uid, res, limitacoes = "") {
     const nome = txt(exercicio?.nome, 120);
-    const chave = (esporte ? esporte + ":" : "") + chaveExercicio(nome);
+    const chave = (esporte ? esporte + ":" : "") + chaveExercicio(nome) + (limitacoes ? ":" + resumoHash(limitacoes) : "");
     if (!chave) return res.status(400).json({ erro: "Digite o nome do exercício." });
     if (regras.has(chave)) return res.status(200).json({ regra: regras.get(chave), nome });
     if (contarUso(uid) < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
     const e = ESPORTES[esporte];
     const pedido = [
         { role: "system", content: PROMPT_REGRA + (e ? "\n\nContexto do esporte (" + e.nome + "):\n" + e.conhecimento : "") },
-        { role: "user", content: (e ? "Esporte: " + e.nome + ". " : "") + "Movimento: " + nome }
+        { role: "user", content: (e ? "Esporte: " + e.nome + ". " : "") + "Movimento: " + nome +
+            (limitacoes ? "\nLimitações do aluno (anamnese): " + limitacoes + "\nAdapte a regra a essas limitações: se a lesão envolve a articulação do movimento, use um \"fim\" com amplitude menor (mais confortável e seguro) e acrescente checagens que protejam a região (ex.: joelho não passar da linha, tronco mais estável, braço sem passar da horizontal). Escreva na \"dica\" o que foi adaptado." : "") }
     ];
     // Até 2 tentativas: se a 1ª resposta não for um JSON válido, pede de novo
     for (let tentativa = 0; tentativa < 2; tentativa++) {
@@ -225,6 +229,13 @@ async function regraDoExercicio(exercicio, esporte, uid, res) {
         }
     }
     return res.status(422).json({ erro: "Não consegui montar a correção deste exercício agora." });
+}
+
+// Hash curto (FNV-1a) para separar no cache as regras adaptadas a limitações diferentes
+function resumoHash(t) {
+    let h = 0x811c9dc5;
+    for (const c of String(t)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(36);
 }
 
 /* =================== Entrada =================== */
@@ -253,13 +264,15 @@ export default async function handler(req, res) {
         if (!quem.verificado) return res.status(403).json({ erro: "Confirme o seu e-mail pelo link que enviamos para usar o Vandinho." });
         if (!permitido(quem.email)) return res.status(403).json({ erro: "Este e-mail não tem acesso ao Vandinho." });
         const esporte = esporteDe(corpo.esporte);
-        if (querRegra) return await regraDoExercicio(corpo.exercicio, esporte, quem.uid, res);
+        const limitacoes = txt(corpo.limitacoes, 1200);
+        const aluno = txt(corpo.aluno, 60);
+        if (querRegra) return await regraDoExercicio(corpo.exercicio, esporte, quem.uid, res, limitacoes);
 
         const restantes = contarUso(quem.uid);
         if (restantes < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
         const exercicio = txt(corpo.exercicio?.nome, 120);
         const mensagens = [
-            { role: "system", content: instrucoes(primeiro(quem.nome), esporte, exercicio, resumo) },
+            { role: "system", content: instrucoes(primeiro(quem.nome), esporte, exercicio, resumo, aluno, limitacoes) },
             ...limparHistorico(corpo.historico),
             { role: "user", content: pergunta || "Terminei esta série. Como eu fui e o que devo corrigir na próxima?" }
         ];

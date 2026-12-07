@@ -8,10 +8,10 @@
 // O MediaPipe Pose roda no próprio aparelho; para a IA vão só os números do movimento.
 import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=2";
 import { ESPORTES } from "./esportes.js?v=1";
-import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=3";
-import { gerarRelatorio } from "./relatorio.js?v=2";
+import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=4";
+import { gerarRelatorio } from "./relatorio.js?v=3";
 import { usuarioAtual } from "./firebase.js?v=3";
-import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico } from "./perfil.js?v=3";
+import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico, anexarPdfAoHistorico } from "./perfil.js?v=4";
 import { chaveDoMovimento, registroDoResumo, compararComAnterior, comparacaoParaIA, textoUltimoTeste } from "./historico.js?v=1";
 
 // Versão fixa do MediaPipe (atualize aqui e teste antes)
@@ -31,13 +31,13 @@ const AQUECIMENTO = 3;
 
 const $ = (id) => document.getElementById(id);
 
-let ctx = null;          // { aviso, nome() }
+let ctx = null;          // { aviso, nome(), aluno() -> { cpf, nome, limitacoes, resumo, lesao }, professor() }
 let esporte = "musculacao";
 let modo = "aovivo";     // "aovivo" | "gravado"
 let movimento = null;    // { nome, regra?, regraFixa? } do esporte, ou { nome } digitado
 let exDef = null;        // exercício em uso (objeto de postura-regras), pronto para criarSessao
 let preparando = false;
-let historicoMov = null;  // { chave, lista } últimos testes do movimento escolhido (mais antigo primeiro)
+let historicoMov = null;  // { cpf, chave, lista } últimos testes do movimento escolhido (mais antigo primeiro)
 let sessao = null;
 let stream = null;
 let landmarker = null;
@@ -109,6 +109,10 @@ export function abrirEsporte(id) {
     $("po-evolucao").hidden = true;
     estado("", "");
     definirContexto({ esporte: id });
+    historicoMov = null;
+    const a = ctx.aluno?.();
+    $("po-adaptado").textContent = a?.resumo ? (ctx.professor?.() ? a.nome + ": " : "") + "correção adaptada para " + a.resumo + "." : "";
+    $("po-adaptado").hidden = !a?.resumo;
     const ultimoMov = lerLocal("vd-mov-" + id);
     escolherMovimento(e.movimentos.find((m) => m.nome === ultimoMov) || e.movimentos[0]);
     // Começa a baixar o MediaPipe já ao abrir a tela (fica pronto mais rápido)
@@ -142,8 +146,10 @@ async function escolherMovimento(m, digitado = false) {
     if (!digitado) gravarLocal("vd-mov-" + esporte, m.nome);
     definirContexto({ exercicio: { nome: m.nome }, resumo: null });
     const id = m.regra || (m.regraFixa ? null : esporte === "musculacao" || esporte === "funcional" ? regraDoExercicio(m.nome) : "livre");
-    if (m.regraFixa) exDef = exercicioDaRegra(m.nome, m.regraFixa);
-    else if (id && id !== "livre") exDef = { ...EXERCICIOS[id], nome: m.nome, chave: id };
+    // Aluno com lesão: a IA monta a correção adaptada à anamnese (se falhar, usa a regra padrão)
+    const limitacoes = ctx.aluno?.()?.lesao ? ctx.aluno().limitacoes : "";
+    const padrao = m.regraFixa ? exercicioDaRegra(m.nome, m.regraFixa) : id && id !== "livre" ? { ...EXERCICIOS[id], nome: m.nome, chave: id } : null;
+    if (!limitacoes) exDef = padrao;
     desenharMovimentos();
     desenharEscolhido();
     mostrarUltimoTeste();
@@ -154,15 +160,17 @@ async function escolherMovimento(m, digitado = false) {
     travarBotoes(true);
     desenharEscolhido();
     estado("O Vandinho está preparando a correção de " + m.nome + "...", "info");
+    if (limitacoes) estado("O Vandinho está adaptando a correção de " + m.nome + " à anamnese...", "info");
     try {
-        const regra = await buscarRegra({ nome: m.nome }, esporte);
+        const regra = await buscarRegra({ nome: m.nome }, esporte, limitacoes);
         if (movimento !== atual) return;
         exDef = exercicioDaRegra(m.nome, regra);
+        exDef.adaptado = !!limitacoes;
         estado("", "");
     } catch (e) {
         if (movimento !== atual) return;
-        exDef = { ...EXERCICIOS.livre, nome: m.nome, chave: "livre" };
-        estado((e.message || "Não consegui preparar a correção deste movimento.") + " Vou acompanhar no modo livre (repetições, amplitude e ritmo).", "alerta");
+        exDef = padrao || { ...EXERCICIOS.livre, nome: m.nome, chave: "livre" };
+        estado((e.message || "Não consegui preparar a correção deste movimento.") + (padrao ? " Vou usar a correção padrão: respeite os limites da lesão." : " Vou acompanhar no modo livre (repetições, amplitude e ritmo)."), "alerta");
     } finally {
         if (movimento === atual) { preparando = false; travarBotoes(false); desenharEscolhido(); pronto(); }
     }
@@ -566,19 +574,23 @@ async function finalizar(res, vazio) {
         const lista = await historicoDoMovimento(reg.chave);
         const anterior = lista.at(-1);
         evolucao = compararComAnterior({ ...reg, criadoEm: res.quando }, anterior);
-        primeiroTeste = !anterior && !!usuarioAtual();
+        primeiroTeste = !anterior && !!ctx.aluno?.()?.cpf;
         serie = [...lista, { ...reg, criadoEm: res.quando }].slice(-8).map((t) => ({ quando: t.criadoEm, valor: t.aproveitamento ?? null }));
         mostrarEvolucao(evolucao);
         if (evolucao) res.resumo = { ...res.resumo, evolucao: comparacaoParaIA(evolucao, lista.length) };
-        guardarNoHistorico(reg, res.quando);
+        if (exDef?.adaptado) reg.adaptado = true;
+        res.historico = guardarNoHistorico(reg, res.quando);
     }
 
     if (!vazio) res.analise = await analisarComVandinho(res.resumo);
     res.expiraEm = Date.now() + DIAS * 86400000;
+    const aluno = ctx.aluno?.();
+    const prof = ctx.professor?.();
     res.pdfBlob = gerarRelatorio({
-        nome: ctx.nome(), esporte: ESPORTES[esporte].nome, movimento: res.movimento, modo: res.modo, quando: res.quando,
+        nome: prof && aluno ? aluno.nome : ctx.nome(), professor: prof ? ctx.nome() : "",
+        esporte: ESPORTES[esporte].nome, movimento: res.movimento, modo: res.modo, quando: res.quando,
         resumo: res.resumo, analise: res.analise, prints: res.prints, expiraEm: res.videoBlob ? res.expiraEm : null,
-        evolucao, serie, primeiroTeste
+        evolucao, serie, primeiroTeste, adaptadoPara: exDef?.adaptado ? aluno?.resumo : ""
     });
     const nomePdf = `vandinho-${esporte}-${new Date(res.quando).toISOString().slice(0, 10)}.pdf`;
     $("po-baixar-pdf").href = URL.createObjectURL(res.pdfBlob);
@@ -594,7 +606,11 @@ async function finalizar(res, vazio) {
         if (video?.erro) throw new Error(video.erro);
         const uid = usuarioAtual()?.uid;
         if (!uid) throw new Error("Faça o login de novo.");
+        const expira = Math.min(video?.expiraEm || pdf.expiraEm, Date.now() + DIAS * 86400000);
+        // O PDF também fica ligado à análise no histórico do aluno (o aluno e os professores veem)
+        res.historico?.then((id) => id && anexarPdfAoHistorico(aluno.cpf, id, pdf.url, expira)).catch(() => {});
         await salvarVideo(uid, {
+            ...(prof && aluno ? { aluno: aluno.cpf, alunoNome: aluno.nome } : {}),
             url: video?.url || pdf.url, pdf: pdf.url, esporte, movimento: res.movimento, modo: res.modo,
             duracaoSeg: res.resumo.duracaoSeg ?? null, repeticoes: res.resumo.repeticoes ?? null,
             analise: res.analise ? res.analise.slice(0, 4000) : null, expiraEm: Math.min(video?.expiraEm || pdf.expiraEm, Date.now() + DIAS * 86400000)
@@ -610,12 +626,12 @@ async function finalizar(res, vazio) {
 /* =================== Histórico e evolução =================== */
 
 async function historicoDoMovimento(chave) {
-    if (historicoMov?.chave === chave) return historicoMov.lista;
-    const uid = usuarioAtual()?.uid;
-    if (!uid) return [];
+    const cpf = ctx.aluno?.()?.cpf;
+    if (!cpf) return [];
+    if (historicoMov?.chave === chave && historicoMov.cpf === cpf) return historicoMov.lista;
     try {
-        const lista = await carregarHistorico(uid, chave);
-        historicoMov = { chave, lista };
+        const lista = await carregarHistorico(cpf, chave);
+        historicoMov = { cpf, chave, lista };
         return lista;
     } catch (e) {
         console.warn("histórico:", e);
@@ -635,16 +651,20 @@ async function mostrarUltimoTeste() {
     el.hidden = !texto;
 }
 
+// Grava na ficha do aluno (alunos/{cpf}/historico). -> id do registro (ou null)
 async function guardarNoHistorico(reg, quando) {
-    const uid = usuarioAtual()?.uid;
-    if (!uid) return;
+    const cpf = ctx.aluno?.()?.cpf;
+    const user = usuarioAtual();
+    if (!cpf || !user) return null;
     try {
-        await salvarHistorico(uid, reg);
-        if (historicoMov?.chave === reg.chave) historicoMov.lista.push({ ...reg, criadoEm: quando });
-        else historicoMov = { chave: reg.chave, lista: [{ ...reg, criadoEm: quando }] };
+        const id = await salvarHistorico(cpf, reg, user, ctx.nome());
+        if (historicoMov?.chave === reg.chave && historicoMov.cpf === cpf) historicoMov.lista.push({ ...reg, criadoEm: quando });
+        else historicoMov = { cpf, chave: reg.chave, lista: [{ ...reg, criadoEm: quando }] };
         if (movimento && chaveDoMovimento(esporte, movimento.nome) === reg.chave) mostrarUltimoTeste();
+        return id;
     } catch (e) {
         console.warn("histórico:", e);
+        return null;
     }
 }
 

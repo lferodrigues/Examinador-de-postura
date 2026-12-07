@@ -1,5 +1,5 @@
 // Validação e formatação dos dados do perfil (sem Firebase nem tela: dá para testar no Node).
-// As mesmas regras estão em firestore.rules (o banco recusa o que fugir delas).
+// As mesmas regras estão em database.rules.json (o banco recusa o que fugir delas).
 
 const so = (t) => String(t || "").replace(/\D/g, "");
 
@@ -48,7 +48,8 @@ export const idade = (iso, hoje = new Date()) => {
     return i;
 };
 
-export const perfilCompleto = (p) => !!(p && p.nome && p.whatsapp && p.nascimento);
+// Completo = tem os dados básicos, o tipo de conta (aluno ou professor) e o CPF
+export const perfilCompleto = (p) => !!(p && p.nome && p.whatsapp && p.nascimento && (p.tipo === "aluno" || p.tipo === "professor") && /^\d{11}$/.test(p.cpf || ""));
 
 export const FOTO_PREFIXO = "data:image/webp;base64,";
 export const FOTO_MAX = 200000; // caracteres (~150 KB); uma foto 256 × 256 em WebP fica em ~15 a 40 KB
