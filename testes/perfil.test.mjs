@@ -23,6 +23,7 @@ test("nascimento: data real, não no futuro, de 1900 em diante", () => {
     assert.match(validarNascimento("1998-02-30", hoje), /inválida/);
     assert.match(validarNascimento("1890-01-01", hoje), /inválida/);
     assert.match(validarNascimento("2027-01-01", hoje), /futuro/);
-    assert.ok(perfilCompleto({ nome: "Ana", whatsapp: "+5532999998888", nascimento: "1998-05-20" }));
+    assert.ok(perfilCompleto({ nome: "Ana", whatsapp: "+5532999998888", nascimento: "1998-05-20", tipo: "aluno", cpf: "52998224725" }));
+    assert.ok(!perfilCompleto({ nome: "Ana", whatsapp: "+5532999998888", nascimento: "1998-05-20" })); // sem tipo e CPF (contas antigas)
     assert.ok(!perfilCompleto({ nome: "Ana", whatsapp: "", nascimento: "1998-05-20" }));
 });

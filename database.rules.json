@@ -7,7 +7,7 @@
         ".read": "auth != null && auth.uid === $uid",
         "perfil": {
           ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.hasChildren(['nome', 'whatsapp', 'nascimento', 'provedor', 'criadoEm', 'atualizadoEm'])",
+          ".validate": "newData.hasChildren(['nome', 'whatsapp', 'nascimento', 'provedor', 'tipo', 'cpf', 'criadoEm', 'atualizadoEm'])",
           "nome": {
             ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"
           },
@@ -15,7 +15,7 @@
             ".validate": "newData.isString() && auth.token.email != null && newData.val() === auth.token.email"
           },
           "whatsapp": {
-            ".validate": "newData.isString() && newData.val().matches(/^[+]55[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]?$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^[+]55[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]?$/)"
           },
           "nascimento": {
             ".validate": "newData.isString() && newData.val().matches(/^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]$/)"
@@ -31,6 +31,15 @@
           },
           "atualizadoEm": {
             ".validate": "newData.val() === now"
+          },
+          "tipo": {
+            ".validate": "(newData.val() === 'aluno' || newData.val() === 'professor') && (!data.exists() || newData.val() === data.val())"
+          },
+          "cpf": {
+            ".validate": "newData.isString() && newData.val().length === 11 && newData.val().matches(/^[0-9]+$/) && (!data.exists() || newData.val() === data.val()) && newData.parent().parent().parent().parent().child('cpfs').child(newData.val()).val() === $uid"
+          },
+          "cref": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
           },
           "$outro": {
             ".validate": false
@@ -74,9 +83,162 @@
             "expiraEm": {
               ".validate": "newData.isNumber() && newData.val() <= now + 2592000000 + 3600000"
             },
+            "aluno": {
+              ".validate": "newData.isString() && newData.val().length === 11"
+            },
+            "alunoNome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
             "$outro": {
               ".validate": false
             }
+          }
+        }
+      }
+    },
+    "cpfs": {
+      "$cpf": {
+        ".read": "auth != null && data.val() === auth.uid",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "newData.isString() && $cpf.length === 11 && $cpf.matches(/^[0-9]+$/)"
+      }
+    },
+    "alunos": {
+      "$cpf": {
+        ".read": "auth != null && (root.child('alunos').child($cpf).child('conta').val() === auth.uid || root.child('alunos').child($cpf).child('professores').child(auth.uid).exists())",
+        ".validate": "$cpf.length === 11 && $cpf.matches(/^[0-9]+$/)",
+        "dados": {
+          ".write": "(auth != null && (root.child('alunos').child($cpf).child('conta').val() === auth.uid || root.child('alunos').child($cpf).child('professores').child(auth.uid).exists())) || (auth != null && !data.exists() && newData.child('criadoPor').val() === auth.uid && (root.child('usuarios').child(auth.uid).child('perfil').child('tipo').val() === 'professor' || newData.parent().parent().parent().child('cpfs').child($cpf).val() === auth.uid))",
+          ".validate": "newData.hasChildren(['nome', 'criadoPor', 'criadoEm'])",
+          "nome": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60"
+          },
+          "email": {
+            ".validate": "newData.isString() && newData.val().length <= 120 && newData.val() === newData.val().toLowerCase()"
+          },
+          "whatsapp": {
+            ".validate": "newData.isString() && newData.val().matches(/^[+]55[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]?$/)"
+          },
+          "nascimento": {
+            ".validate": "newData.isString() && newData.val().matches(/^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]$/)"
+          },
+          "criadoPor": {
+            ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+          },
+          "criadoEm": {
+            ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === now) || newData.val() === data.val())"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        },
+        "conta": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().parent().parent().child('cpfs').child($cpf).val() === auth.uid && newData.parent().parent().parent().child('usuarios').child(auth.uid).child('perfil').child('tipo').val() === 'aluno' && (!root.child('alunos').child($cpf).child('dados').exists() || (auth.token.email_verified === true && root.child('alunos').child($cpf).child('dados').child('email').val() === auth.token.email))"
+        },
+        "professores": {
+          "$p": {
+            ".write": "auth != null && ((auth.uid === $p && root.child('usuarios').child(auth.uid).child('perfil').child('tipo').val() === 'professor' && !root.child('alunos').child($cpf).child('dados').exists() && newData.parent().parent().child('dados').child('criadoPor').val() === auth.uid) || (root.child('alunos').child($cpf).child('conta').val() === auth.uid && (root.child('alunos').child($cpf).child('pedidos').child($p).exists() || !newData.exists())) || (auth.uid === $p && !newData.exists()))",
+            ".validate": "newData.hasChildren(['nome', 'desde'])",
+            "nome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "desde": {
+              ".validate": "newData.isNumber()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "pedidos": {
+          "$p": {
+            ".write": "auth != null && ((auth.uid === $p && root.child('usuarios').child(auth.uid).child('perfil').child('tipo').val() === 'professor' && !root.child('alunos').child($cpf).child('professores').child($p).exists()) || (root.child('alunos').child($cpf).child('conta').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.hasChildren(['nome', 'criadoEm'])",
+            "nome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "email": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "criadoEm": {
+              ".validate": "newData.val() === now"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "anamnese": {
+          ".write": "auth != null && (root.child('alunos').child($cpf).child('conta').val() === auth.uid || root.child('alunos').child($cpf).child('professores').child(auth.uid).exists())",
+          ".validate": "newData.hasChildren(['lesao', 'consentimento', 'atualizadoEm', 'atualizadoPor'])",
+          "objetivo": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "nivel": {
+            ".validate": "newData.val() === 'iniciante' || newData.val() === 'intermediario' || newData.val() === 'avancado'"
+          },
+          "lesao": {
+            ".validate": "newData.isBoolean()"
+          },
+          "lesoes": {
+            "$i": {
+              "regiao": {
+                ".validate": "newData.val() === 'joelho' || newData.val() === 'ombro' || newData.val() === 'lombar' || newData.val() === 'cervical' || newData.val() === 'quadril' || newData.val() === 'tornozelo' || newData.val() === 'punho' || newData.val() === 'cotovelo' || newData.val() === 'outra'"
+              },
+              "lado": {
+                ".validate": "newData.val() === 'direito' || newData.val() === 'esquerdo' || newData.val() === 'ambos' || newData.val() === 'nao-se-aplica'"
+              },
+              "quando": {
+                ".validate": "newData.val() === 'atual' || newData.val() === 'antiga'"
+              },
+              "dor": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+              },
+              "descricao": {
+                ".validate": "newData.isString() && newData.val().length <= 200"
+              },
+              "$outro": {
+                ".validate": false
+              },
+              ".validate": "newData.hasChildren(['regiao', 'quando'])"
+            }
+          },
+          "cirurgia": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "condicoes": {
+            "$c": {
+              ".validate": "newData.isBoolean() && ($c === 'hipertensao' || $c === 'diabetes' || $c === 'cardiaca' || $c === 'respiratoria' || $c === 'gestante')"
+            }
+          },
+          "outrasCondicoes": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "medicamentos": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "parq": {
+            "$q": {
+              ".validate": "newData.isBoolean() && $q.length === 2 && $q.matches(/^p[1-7]$/)"
+            }
+          },
+          "observacoes": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "consentimento": {
+            ".validate": "newData.val() === true"
+          },
+          "atualizadoEm": {
+            ".validate": "newData.val() === now"
+          },
+          "atualizadoPor": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "atualizadoPorNome": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "$outro": {
+            ".validate": false
           }
         },
         "historico": {
@@ -84,7 +246,6 @@
             "chave"
           ],
           "$id": {
-            ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.hasChildren(['esporte', 'chave', 'movimento', 'modo', 'tipo', 'criadoEm'])",
             "esporte": {
               ".validate": "newData.isString() && (newData.val() === 'musculacao' || newData.val() === 'funcional' || newData.val() === 'corrida' || newData.val() === 'beach-tennis' || newData.val() === 'muay-thai' || newData.val() === 'jiu-jitsu' || newData.val() === 'capoeira' || newData.val() === 'natacao')"
@@ -153,6 +314,57 @@
             },
             "criadoEm": {
               ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === now) || newData.val() === data.val())"
+            },
+            ".write": "auth != null && (root.child('alunos').child($cpf).child('conta').val() === auth.uid || root.child('alunos').child($cpf).child('professores').child(auth.uid).exists()) && newData.exists()",
+            "por": {
+              ".validate": "newData.isString() && ((!data.exists() && newData.val() === auth.uid) || newData.val() === data.val())"
+            },
+            "porNome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "pdf": {
+              ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().contains('.blob.vercel-storage.com/videos/')"
+            },
+            "expiraEm": {
+              ".validate": "newData.isNumber()"
+            },
+            "adaptado": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "professores": {
+      "$p": {
+        ".read": "auth != null && auth.uid === $p",
+        "alunos": {
+          "$cpf": {
+            ".write": "auth != null && ((auth.uid === $p && (!newData.exists() || newData.parent().parent().parent().parent().child('alunos').child($cpf).child('professores').child($p).exists())) || (root.child('alunos').child($cpf).child('conta').val() === auth.uid && (!newData.exists() || root.child('alunos').child($cpf).child('pedidos').child($p).exists())))",
+            ".validate": "newData.hasChildren(['nome', 'desde']) && $cpf.length === 11 && $cpf.matches(/^[0-9]+$/)",
+            "nome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "desde": {
+              ".validate": "newData.isNumber()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "pendentes": {
+          "$cpf": {
+            ".write": "auth != null && (auth.uid === $p || (!newData.exists() && root.child('alunos').child($cpf).child('conta').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['nome', 'criadoEm']) && $cpf.length === 11 && $cpf.matches(/^[0-9]+$/)",
+            "nome": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "criadoEm": {
+              ".validate": "newData.isNumber()"
             },
             "$outro": {
               ".validate": false

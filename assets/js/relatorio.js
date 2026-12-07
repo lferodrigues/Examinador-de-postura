@@ -96,7 +96,7 @@ function evolucao(pdf, y, ev, serie, novaPaginaSe) {
     return y + 6;
 }
 
-// d: { nome, esporte, movimento, modo, quando, resumo, analise, prints: [{ img, legenda, largura, altura }], expiraEm,
+// d: { nome, professor?, adaptadoPara?, esporte, movimento, modo, quando, resumo, analise, prints: [{ img, legenda, largura, altura }], expiraEm,
 //      evolucao (compararComAnterior), serie: [{ quando, valor }] últimos testes }
 export function gerarRelatorio(d) {
     const pdf = new PDF();
@@ -110,8 +110,14 @@ export function gerarRelatorio(d) {
     };
     let y = 92;
     y = pdf.paragrafo(`${d.esporte}: ${d.movimento}`, M, y, LARG, { tamanho: 20, negrito: true, cor: TEXTO, entrelinha: 1.2 });
-    pdf.texto([d.nome, d.modo === "gravado" ? "Vídeo gravado" : "Ao vivo", `${data(d.quando)} às ${hora(d.quando)}`].filter(Boolean).join("  ·  "), M, y + 8, { tamanho: 10, cor: CINZA });
+    pdf.texto([d.nome, d.professor ? "Professor: " + d.professor : "", d.modo === "gravado" ? "Vídeo gravado" : "Ao vivo", `${data(d.quando)} às ${hora(d.quando)}`].filter(Boolean).join("  ·  "), M, y + 8, { tamanho: 10, cor: CINZA });
     y += 28;
+    if (d.adaptadoPara) {
+        const t = "Correção adaptada pela anamnese para: " + d.adaptadoPara + ".";
+        const h = pdf.quebrar(t, LARG - 20, 9.5).length * 9.5 * 1.35 + 12;
+        pdf.retangulo(M, y - 6, LARG, h, { preenchimento: [220, 252, 231] });
+        y = pdf.paragrafo(t, M + 10, y, LARG - 20, { tamanho: 9.5, cor: [21, 128, 61], entrelinha: 1.35 }) + 12;
+    }
 
     // Números
     const r = d.resumo || {};

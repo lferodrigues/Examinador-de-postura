@@ -17,8 +17,8 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=5">
-    <script type="module" src="./assets/js/app.js?v=5"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=6">
+    <script type="module" src="./assets/js/app.js?v=6"></script>
 </head>
 <body>
 
@@ -28,9 +28,123 @@
     <p class="muted" id="carregando-txt">Carregando...</p>
 </main>
 
+<!-- ===== Página inicial (quem não entrou) ===== -->
+<div class="tela tela-inicio" id="tela-inicio" hidden>
+    <header class="lp-topo">
+        <a class="lp-marca" href="#/"><img src="./assets/img/vandinho.svg" alt="" width="38" height="38"><span><strong>Vandinho</strong><small>o seu personal</small></span></a>
+        <nav class="lp-nav" aria-label="Seções">
+            <a href="#lp-como">Como funciona</a>
+            <a href="#lp-esportes">Esportes</a>
+            <a href="#lp-professores">Professores</a>
+            <a href="#lp-autor">Quem fez</a>
+        </nav>
+        <button type="button" class="btn btn-primario lp-entrar" data-ir="login"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+    </header>
+
+    <main>
+        <section class="lp-heroi">
+            <div class="lp-heroi-txt">
+                <p class="lp-selo"><i class="fa-solid fa-wand-magic-sparkles"></i> Inteligência artificial na câmera do celular</p>
+                <h1>Corrija a sua técnica com um personal que <span>vê cada movimento</span>.</h1>
+                <p class="lp-sub">O Vandinho acompanha você pela câmera, conta as repetições e corrige a execução na hora, na tela e por voz. Ao vivo ou num vídeo de até 30 segundos, em 8 esportes.</p>
+                <div class="lp-acoes">
+                    <button type="button" class="btn btn-primario" data-ir="cadastro"><i class="fa-solid fa-user-plus"></i> Criar conta grátis</button>
+                    <button type="button" class="btn btn-secundario" data-ir="login">Já tenho conta</button>
+                </div>
+                <ul class="lp-pontos">
+                    <li><i class="fa-solid fa-mobile-screen"></i> Só o celular, sem sensores</li>
+                    <li><i class="fa-solid fa-lock"></i> A imagem é analisada no aparelho</li>
+                    <li><i class="fa-solid fa-user-doctor"></i> Adapta às suas lesões</li>
+                </ul>
+            </div>
+            <div class="lp-celular" aria-hidden="true">
+                <div class="lp-tela">
+                    <svg viewBox="0 0 200 300" class="lp-esqueleto">
+                        <g stroke-width="7" stroke-linecap="round" fill="none">
+                            <path d="M100 70 L96 135" stroke="#22c55e"/>
+                            <path d="M98 85 L130 108 L150 98" stroke="#22c55e"/>
+                            <path d="M96 135 L140 160 L112 222" stroke="#ef4444"/>
+                            <path d="M112 222 L136 226" stroke="#22c55e"/>
+                        </g>
+                        <circle cx="102" cy="52" r="15" fill="#e5e7eb"/>
+                        <g fill="#fff"><circle cx="98" cy="85" r="6"/><circle cx="130" cy="108" r="6"/><circle cx="96" cy="135" r="6"/><circle cx="112" cy="222" r="6"/></g>
+                        <circle cx="140" cy="160" r="9" fill="#ef4444"/>
+                        <path d="M118 160 A24 24 0 0 1 128 142" stroke="#facc15" stroke-width="3" fill="none"/>
+                        <text x="62" y="160" fill="#facc15" font-size="14" font-weight="700" font-family="Inter, system-ui, sans-serif">92°</text>
+                    </svg>
+                    <div class="lp-balao"><i class="fa-solid fa-volume-high"></i> Joelho passando da ponta do pé: sente mais o quadril para trás</div>
+                    <div class="lp-contador"><strong>8</strong><small>repetições</small></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lp-secao" id="lp-como">
+            <h2>Como funciona</h2>
+            <ol class="lp-passos">
+                <li><span>1</span><h3>Escolha o esporte e o movimento</h3><p>Da lista ou digite qualquer outro. Antes do primeiro treino, você responde uma anamnese rápida.</p></li>
+                <li><span>2</span><h3>Treine na frente da câmera</h3><p>Ao vivo, com correção por voz, ou envie um vídeo gravado de até 30 segundos.</p></li>
+                <li><span>3</span><h3>Receba a correção</h3><p>O Vandinho explica o que ajustar, gera um PDF com prints do vídeo e mostra a sua evolução de um teste para o outro.</p></li>
+            </ol>
+        </section>
+
+        <section class="lp-secao" id="lp-esportes">
+            <h2>8 esportes, um personal</h2>
+            <p class="lp-secao-sub">Cada esporte tem os seus movimentos, as dicas de câmera e uma base de técnica e regras atualizadas.</p>
+            <ul class="lp-esportes" id="lp-esportes-lista"></ul>
+        </section>
+
+        <section class="lp-secao">
+            <h2>Tudo o que você recebe</h2>
+            <div class="lp-recursos">
+                <article><i class="fa-solid fa-person-running"></i><h3>Correção ao vivo</h3><p>Esqueleto desenhado sobre o vídeo, verde quando está certo e vermelho onde está o erro, com aviso por voz.</p></article>
+                <article><i class="fa-solid fa-film"></i><h3>Vídeo gravado</h3><p>Até 30 segundos. O vídeo com as correções fica salvo em 480p por 30 dias.</p></article>
+                <article><i class="fa-solid fa-file-pdf"></i><h3>Relatório em PDF</h3><p>Números da série, pontos de atenção, a explicação do Vandinho e prints dos momentos certos.</p></article>
+                <article><i class="fa-solid fa-chart-line"></i><h3>Evolução</h3><p>Cada teste fica no histórico. No seguinte, você vê o que melhorou, o que corrigiu e o gráfico dos últimos testes.</p></article>
+                <article><i class="fa-solid fa-notes-medical"></i><h3>Anamnese e lesões</h3><p>Conte as suas lesões e limitações: a inteligência artificial adapta a amplitude e as correções ao seu caso.</p></article>
+                <article><i class="fa-solid fa-mobile-screen-button"></i><h3>Instale como app</h3><p>Funciona no navegador e pode ser instalado na tela inicial do Android, do iPhone e do computador.</p></article>
+            </div>
+        </section>
+
+        <section class="lp-secao lp-professores" id="lp-professores">
+            <div>
+                <p class="lp-selo"><i class="fa-solid fa-chalkboard-user"></i> Para professores e personais</p>
+                <h2>Acompanhe todos os seus alunos</h2>
+                <ul class="lp-lista">
+                    <li><i class="fa-solid fa-users"></i><span>Cadastre quantos alunos quiser e abra a ficha de cada um pelo botão <b>Alunos</b>.</span></li>
+                    <li><i class="fa-solid fa-clipboard-list"></i><span>Anamnese antes do primeiro treino, com lesões e PAR-Q.</span></li>
+                    <li><i class="fa-solid fa-id-card"></i><span>A ficha é ligada ao <b>CPF</b>: se o aluno também tiver login, vocês dois veem o mesmo histórico, com a autorização dele.</span></li>
+                    <li><i class="fa-solid fa-chart-column"></i><span>Histórico, PDFs e evolução de cada aluno em um lugar só.</span></li>
+                </ul>
+                <button type="button" class="btn btn-primario" data-ir="cadastro"><i class="fa-solid fa-user-plus"></i> Criar conta de professor</button>
+            </div>
+        </section>
+
+        <section class="lp-secao lp-autor" id="lp-autor">
+            <img src="./assets/img/vandinho.svg" alt="" width="72" height="72">
+            <div>
+                <p class="lp-selo"><i class="fa-solid fa-code"></i> Quem projetou</p>
+                <h2>Luís Felipe Rodrigues</h2>
+                <p>O Vandinho foi idealizado, projetado e desenvolvido por Luís Felipe Rodrigues, desenvolvedor e professor de tecnologia, para levar a correção de técnica com inteligência artificial a qualquer pessoa que tenha um celular.</p>
+                <a class="btn btn-secundario" href="https://feliperodrigues.net" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Conheça o trabalho em feliperodrigues.net</a>
+            </div>
+        </section>
+
+        <section class="lp-final">
+            <h2>Pronto para treinar melhor?</h2>
+            <button type="button" class="btn btn-primario" data-ir="cadastro"><i class="fa-solid fa-user-plus"></i> Criar conta grátis</button>
+        </section>
+    </main>
+
+    <footer class="lp-rodape">
+        <p>O Vandinho é uma inteligência artificial e não substitui um profissional de educação física ou de saúde. Sentiu dor, pare o exercício.</p>
+        <p>© 2026 Vandinho, o seu personal · Projeto de <a href="https://feliperodrigues.net" target="_blank" rel="noopener">Luís Felipe Rodrigues</a></p>
+    </footer>
+</div>
+
 <!-- ===== Login ===== -->
 <main class="tela tela-auth" id="tela-login" hidden>
     <div class="auth-caixa">
+        <button type="button" class="link auth-voltar" data-ir="inicio"><i class="fa-solid fa-arrow-left"></i> Início</button>
         <header class="auth-topo">
             <img class="logo-grande" src="./assets/img/vandinho.svg" alt="" width="88" height="88">
             <h1>Vandinho</h1>
@@ -88,6 +202,17 @@
             </div>
             <label>Nome
                 <input type="text" id="cad-nome" autocomplete="name" maxlength="60" required>
+            </label>
+            <fieldset class="tipo-conta" id="cad-tipo">
+                <legend>Você é</legend>
+                <label class="opcao"><input type="radio" name="cad-tipo" value="aluno" checked><span><i class="fa-solid fa-person-running"></i> Aluno</span></label>
+                <label class="opcao"><input type="radio" name="cad-tipo" value="professor"><span><i class="fa-solid fa-chalkboard-user"></i> Professor</span></label>
+            </fieldset>
+            <label>CPF <small class="muted" id="cad-cpf-nota">(liga a sua ficha à do professor ou à dos seus alunos)</small>
+                <input type="text" id="cad-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required>
+            </label>
+            <label class="so-professor" hidden>CREF <small class="muted">(opcional)</small>
+                <input type="text" id="cad-cref" maxlength="20" autocomplete="off" placeholder="000000-G/MG">
             </label>
             <label>E-mail
                 <input type="email" id="cad-email" autocomplete="email" inputmode="email" required>
@@ -179,6 +304,17 @@
             <label>Nome
                 <input type="text" id="perfil-nome" autocomplete="name" maxlength="60" required>
             </label>
+            <fieldset class="tipo-conta" id="perfil-tipo">
+                <legend>Você é</legend>
+                <label class="opcao"><input type="radio" name="perfil-tipo" value="aluno" checked><span><i class="fa-solid fa-person-running"></i> Aluno</span></label>
+                <label class="opcao"><input type="radio" name="perfil-tipo" value="professor"><span><i class="fa-solid fa-chalkboard-user"></i> Professor</span></label>
+            </fieldset>
+            <label>CPF <small class="muted" id="perfil-cpf-nota">(liga a sua ficha à do professor ou à dos seus alunos)</small>
+                <input type="text" id="perfil-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required>
+            </label>
+            <label class="so-professor" hidden>CREF <small class="muted">(opcional)</small>
+                <input type="text" id="perfil-cref" maxlength="20" autocomplete="off" placeholder="000000-G/MG">
+            </label>
             <label>E-mail
                 <input type="email" id="perfil-email" readonly>
             </label>
@@ -201,6 +337,7 @@
     <header class="topo">
         <img class="topo-logo" src="./assets/img/vandinho.svg" alt="" width="40" height="40">
         <div class="topo-txt"><strong>Vandinho</strong><small>o seu personal</small></div>
+        <button type="button" class="topo-alunos" id="topo-alunos" hidden><i class="fa-solid fa-users"></i><span>Alunos</span></button>
         <button type="button" class="topo-usuario" id="menu-usuario" aria-haspopup="true" aria-expanded="false">
             <img id="usuario-foto" alt="" hidden><span id="usuario-inicial">?</span>
         </button>
@@ -212,8 +349,129 @@
         </div>
     </header>
 
+    <!-- Professor: lista de alunos -->
+    <main class="conteudo" id="view-alunos" hidden>
+        <section class="esportes-topo">
+            <h1>Seus alunos</h1>
+            <p class="muted">Escolha um aluno para treinar com ele, ver a anamnese e o histórico.</p>
+        </section>
+        <div class="alunos-barra">
+            <input type="search" id="alunos-busca" placeholder="Buscar pelo nome" aria-label="Buscar aluno pelo nome">
+            <button type="button" class="btn btn-primario" id="alunos-novo"><i class="fa-solid fa-user-plus"></i> Novo aluno</button>
+        </div>
+        <ul class="alunos-lista" id="alunos-lista"></ul>
+        <p class="muted alunos-vazio" id="alunos-vazio" hidden>Você ainda não tem alunos. Toque em <b>Novo aluno</b> para cadastrar o primeiro.</p>
+        <section class="bloco" id="alunos-pendentes-bloco" hidden>
+            <h2><i class="fa-solid fa-hourglass-half"></i> Aguardando o aluno aceitar</h2>
+            <p class="muted">Estes CPFs já tinham ficha no Vandinho. O aluno precisa aceitar o seu pedido no app dele.</p>
+            <ul class="alunos-lista" id="alunos-pendentes"></ul>
+        </section>
+    </main>
+
+    <!-- Professor: cadastrar ou editar aluno -->
+    <main class="conteudo" id="view-aluno-form" hidden>
+        <section class="bloco">
+            <h2><i class="fa-solid fa-user-plus"></i> <span id="aluno-form-titulo">Novo aluno</span></h2>
+            <form class="form" id="form-aluno" novalidate>
+                <label>Nome
+                    <input type="text" id="aluno-nome" maxlength="60" autocomplete="off" required>
+                </label>
+                <label>CPF
+                    <input type="text" id="aluno-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required>
+                </label>
+                <label>E-mail do aluno <small class="muted">(opcional; se ele for entrar com o próprio login, use o mesmo e-mail que ele vai usar)</small>
+                    <input type="email" id="aluno-email" inputmode="email" autocomplete="off">
+                </label>
+                <label>WhatsApp <small class="muted">(opcional)</small>
+                    <input type="tel" id="aluno-whatsapp" inputmode="tel" placeholder="(32) 99999-9999" maxlength="15" autocomplete="off">
+                </label>
+                <label>Data de nascimento <small class="muted">(opcional)</small>
+                    <input type="date" id="aluno-nascimento" min="1900-01-01">
+                </label>
+                <p class="msg" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primario" id="aluno-form-salvar"><i class="fa-solid fa-floppy-disk"></i> Salvar e fazer a anamnese</button>
+                <button type="button" class="btn btn-secundario" id="aluno-form-cancelar"><i class="fa-solid fa-arrow-left"></i> Voltar</button>
+            </form>
+        </section>
+    </main>
+
+    <!-- Anamnese (aluno ou professor pelo aluno) -->
+    <main class="conteudo" id="view-anamnese" hidden>
+        <section class="bloco">
+            <h2><i class="fa-solid fa-notes-medical"></i> <span id="anamnese-titulo">Anamnese</span></h2>
+            <p class="muted" id="anamnese-sub">Responda antes de treinar. Com estas respostas, o Vandinho adapta a correção dos movimentos.</p>
+            <form class="form" id="form-anamnese" novalidate>
+                <label>Objetivo <small class="muted">(opcional)</small>
+                    <input type="text" id="an-objetivo" maxlength="200" placeholder="Ex.: melhorar a técnica, voltar a treinar, competir">
+                </label>
+                <label>Nível
+                    <select id="an-nivel">
+                        <option value="">Escolha</option>
+                        <option value="iniciante">Iniciante</option>
+                        <option value="intermediario">Intermediário</option>
+                        <option value="avancado">Avançado</option>
+                    </select>
+                </label>
+                <fieldset class="an-grupo">
+                    <legend>Tem ou já teve alguma lesão?</legend>
+                    <div class="an-sim-nao">
+                        <label class="opcao"><input type="radio" name="an-lesao" value="nao" checked><span>Não</span></label>
+                        <label class="opcao"><input type="radio" name="an-lesao" value="sim"><span>Sim</span></label>
+                    </div>
+                    <div id="an-lesoes" hidden>
+                        <div id="an-lesoes-lista"></div>
+                        <button type="button" class="btn btn-secundario" id="an-lesao-mais"><i class="fa-solid fa-plus"></i> Outra lesão</button>
+                    </div>
+                </fieldset>
+                <label>Cirurgias <small class="muted">(opcional)</small>
+                    <input type="text" id="an-cirurgia" maxlength="300" placeholder="Qual e quando">
+                </label>
+                <fieldset class="an-grupo">
+                    <legend>Condições de saúde</legend>
+                    <div class="an-checks" id="an-condicoes"></div>
+                    <input type="text" id="an-outras" maxlength="200" placeholder="Outra condição (opcional)" aria-label="Outra condição">
+                </fieldset>
+                <label>Remédios de uso contínuo <small class="muted">(opcional)</small>
+                    <input type="text" id="an-medicamentos" maxlength="300">
+                </label>
+                <fieldset class="an-grupo">
+                    <legend>PAR-Q: prontidão para atividade física</legend>
+                    <div id="an-parq"></div>
+                </fieldset>
+                <label>Observações <small class="muted">(opcional)</small>
+                    <textarea id="an-observacoes" maxlength="500" rows="3"></textarea>
+                </label>
+                <label class="check">
+                    <input type="checkbox" id="an-consentimento">
+                    <span>Autorizo o uso destas informações de saúde para adaptar os exercícios e o compartilhamento delas com os professores ligados a esta ficha (LGPD).</span>
+                </label>
+                <p class="msg" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primario"><i class="fa-solid fa-floppy-disk"></i> Salvar anamnese</button>
+                <button type="button" class="btn btn-secundario" id="anamnese-voltar"><i class="fa-solid fa-arrow-left"></i> Voltar</button>
+            </form>
+        </section>
+    </main>
+
     <!-- Escolha do esporte (tela principal depois do login) -->
     <main class="conteudo" id="view-esportes">
+        <section class="ficha" id="ficha" hidden>
+            <div class="ficha-topo">
+                <span class="ficha-avatar" id="ficha-inicial">?</span>
+                <div class="ficha-txt"><strong id="ficha-nome"></strong><small id="ficha-sub"></small></div>
+                <button type="button" class="btn btn-secundario ficha-trocar" id="ficha-trocar" hidden><i class="fa-solid fa-users"></i> Trocar</button>
+            </div>
+            <p class="ficha-alerta" id="ficha-alerta" hidden></p>
+            <p class="ficha-adaptado" id="ficha-adaptado" hidden></p>
+            <div class="ficha-botoes">
+                <button type="button" class="btn btn-secundario" id="ficha-anamnese"><i class="fa-solid fa-notes-medical"></i> Anamnese</button>
+                <button type="button" class="btn btn-secundario" id="ficha-historico-btn"><i class="fa-solid fa-clock-rotate-left"></i> Histórico</button>
+                <button type="button" class="btn btn-secundario" id="ficha-dados" hidden><i class="fa-solid fa-id-card"></i> Dados</button>
+                <button type="button" class="btn btn-secundario" id="ficha-remover" hidden><i class="fa-solid fa-user-minus"></i> Tirar da lista</button>
+            </div>
+            <div class="ficha-pedidos" id="ficha-pedidos" hidden></div>
+            <div class="ficha-professores" id="ficha-professores" hidden></div>
+            <ul class="ficha-historico" id="ficha-historico" hidden></ul>
+        </section>
         <section class="esportes-topo">
             <h1>Qual é o seu esporte hoje?</h1>
             <p class="muted">O Vandinho corrige a sua técnica pela câmera, ao vivo ou num vídeo gravado de até 30 segundos.</p>
@@ -262,6 +520,7 @@
             </div>
             <p class="po-dica"><i class="fa-solid fa-mobile-screen"></i> <span id="po-dica"></span></p>
             <p class="po-ultimo" id="po-ultimo" hidden></p>
+            <p class="po-adaptado" id="po-adaptado" hidden></p>
             <div class="po-botoes" id="po-botoes-aovivo">
                 <button type="button" class="btn btn-primario" id="po-iniciar"><i class="fa-solid fa-play"></i> Começar</button>
                 <button type="button" class="btn btn-secundario" id="po-camera" title="Trocar câmera"><i class="fa-solid fa-camera-rotate"></i> Câmera</button>
