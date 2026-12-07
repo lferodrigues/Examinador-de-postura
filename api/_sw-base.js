@@ -4,9 +4,12 @@
 // - Bibliotecas com versão fixa (Firebase 13.4.0, MediaPipe 0.10.14 e o modelo, Font Awesome):
 //   ficam no cache depois do primeiro uso, então a câmera abre mais rápido.
 // - Nunca mexe em /api, login, banco de dados nem nos vídeos salvos.
-// Ao publicar mudanças nos arquivos do app, aumente VERSAO.
+//
+// Este arquivo é o modelo: quem entrega /sw.js é a função api/sw.js, que troca VERSAO
+// por uma impressão digital dos arquivos do app e ESSENCIAIS pela lista atual de
+// arquivos. Assim, toda publicação que muda o app vira uma versão nova sozinha.
 
-const VERSAO = "vd-2026-12-07-1";
+const VERSAO = "dev";
 const CACHE_APP = "vandinho-app-" + VERSAO;
 const CACHE_LIBS = "vandinho-libs-v1";
 
