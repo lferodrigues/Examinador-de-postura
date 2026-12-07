@@ -11,7 +11,7 @@ const usuarios = {
     "tok-ana": { localId: "u1", email: "ana@x.com", displayName: "Ana Souza", emailVerified: true, providerUserInfo: [{ providerId: "password" }] },
     "tok-bob": { localId: "u2", email: "bob@x.com", displayName: "Bob", emailVerified: false, providerUserInfo: [{ providerId: "password" }] },
     "tok-carla": { localId: "u4", email: "carla@x.com", displayName: "Carla", emailVerified: true, providerUserInfo: [{ providerId: "google.com" }] },
-    "tok-apple": { localId: "u3", email: "x@privaterelay.appleid.com", emailVerified: false, providerUserInfo: [{ providerId: "apple.com" }] }
+    "tok-google": { localId: "u3", email: "gabi@gmail.com", emailVerified: false, providerUserInfo: [{ providerId: "google.com" }] }
 };
 let enviadoIA = null, chamadasRegra = 0, respostaRegra = [];
 globalThis.fetch = async (url, op = {}) => {
@@ -50,16 +50,16 @@ test("responde com o Vandinho, limpa o texto e manda o resumo e o exercício", a
     assert.equal(enviadoIA.include_reasoning, false);
 });
 
-test("e-mail não confirmado é recusado; Apple entra sem confirmação", async () => {
+test("e-mail não confirmado é recusado; Google entra sem confirmação", async () => {
     assert.equal((await chamar({ pergunta: "oi" }, "tok-bob")).c, 403);
-    assert.equal((await chamar({ pergunta: "oi" }, "tok-apple")).c, 200);
+    assert.equal((await chamar({ pergunta: "oi" }, "tok-google")).c, 200);
     assert.equal((await chamar({ pergunta: "oi" }, "tok-invalido")).c, 401);
 });
 
 test("EMAILS_PERMITIDOS restringe quem usa", async () => {
     process.env.EMAILS_PERMITIDOS = "@empresa.com, ana@x.com";
     assert.equal((await chamar({ pergunta: "oi" })).c, 200);
-    assert.equal((await chamar({ pergunta: "oi" }, "tok-apple")).c, 403);
+    assert.equal((await chamar({ pergunta: "oi" }, "tok-google")).c, 403);
     delete process.env.EMAILS_PERMITIDOS;
 });
 
@@ -69,16 +69,16 @@ test("regra do exercício: valida, tenta de novo e reaproveita", async () => {
         '{"tipo":"reps","vista":"lateral","dica":"Celular de lado","movimento":{"medida":"angulo_cotovelo","inicio":165,"fim":80},' +
         '"checagens":[{"medida":"corpo_reto","min":160,"fase":"sempre","texto":"Corpo reto"},{"medida":"joelhos_para_dentro","min":0.8,"texto":"so de frente"},{"medida":"inventada","max":3,"texto":"x"}]}'
     ];
-    let r = await chamar({ acao: "regra", exercicio: { nome: "Supino Reto" } }, "tok-apple");
+    let r = await chamar({ acao: "regra", exercicio: { nome: "Supino Reto" } }, "tok-google");
     assert.equal(r.c, 200, JSON.stringify(r.d));
     assert.equal(chamadasRegra, 2);
     assert.deepEqual(r.d.regra.movimento, { medida: "angulo_cotovelo", inicio: 165, fim: 80 });
     assert.equal(r.d.regra.checagens.length, 1);
-    r = await chamar({ acao: "regra", exercicio: { nome: "supino reto" } }, "tok-apple");
+    r = await chamar({ acao: "regra", exercicio: { nome: "supino reto" } }, "tok-google");
     assert.equal(r.c, 200);
     assert.equal(chamadasRegra, 2, "da 2ª vez vem guardada");
     respostaRegra = ['{"erro":"nao_e_exercicio"}'];
-    r = await chamar({ acao: "regra", exercicio: { nome: "bolo de cenoura" } }, "tok-apple");
+    r = await chamar({ acao: "regra", exercicio: { nome: "bolo de cenoura" } }, "tok-google");
     assert.equal(r.c, 422);
 });
 

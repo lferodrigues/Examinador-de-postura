@@ -13,8 +13,8 @@ export async function quemEsta(token) {
     const u = (await r.json()).users?.[0];
     if (!u?.localId) return null;
     const provedores = (u.providerUserInfo || []).map((p) => p.providerId);
-    // Google e Apple já confirmam o e-mail; quem cadastrou com e-mail e senha precisa confirmar pelo link
-    const verificado = u.emailVerified === true || provedores.some((p) => p === "google.com" || p === "apple.com");
+    // O Google já confirma o e-mail; quem cadastrou com e-mail e senha precisa confirmar pelo link
+    const verificado = u.emailVerified === true || provedores.some((p) => p === "google.com");
     return { uid: u.localId, email: String(u.email || "").toLowerCase(), nome: u.displayName || "", verificado };
 }
 

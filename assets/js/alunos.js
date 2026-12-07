@@ -5,7 +5,7 @@
 import {
     garantirFichaDoAluno, carregarFicha, salvarAnamnese, salvarDadosDoAluno, listarAlunos, cadastrarAluno, cancelarPedido,
     aceitarPedido, recusarPedido, desligar, historicoRecente
-} from "./perfil.js?v=4";
+} from "./perfil.js?v=5";
 import { cpfValido, soDigitos, mascararCpf, formatarCpf, cpfMascarado } from "./ficha.js?v=1";
 import {
     REGIOES, LADOS, CONDICOES, PARQ, montarAnamnese, formularioDe, textoLimitacoes, resumoLimitacoes, pedeLiberacaoMedica, lesoesDe

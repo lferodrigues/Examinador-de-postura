@@ -8,10 +8,10 @@
 // O MediaPipe Pose roda no próprio aparelho; para a IA vão só os números do movimento.
 import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=2";
 import { ESPORTES } from "./esportes.js?v=1";
-import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=4";
+import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=5";
 import { gerarRelatorio } from "./relatorio.js?v=3";
-import { usuarioAtual } from "./firebase.js?v=3";
-import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico, anexarPdfAoHistorico } from "./perfil.js?v=4";
+import { usuarioAtual } from "./firebase.js?v=4";
+import { salvarVideo, listarVideos, apagarVideoDoBanco, salvarHistorico, carregarHistorico, anexarPdfAoHistorico } from "./perfil.js?v=5";
 import { chaveDoMovimento, registroDoResumo, compararComAnterior, comparacaoParaIA, textoUltimoTeste } from "./historico.js?v=1";
 
 // Versão fixa do MediaPipe (atualize aqui e teste antes)

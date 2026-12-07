@@ -34,7 +34,6 @@ button { font: inherit; }
 .btn-secundario { background: var(--input); color: var(--text); border-color: var(--line); }
 .btn-social { width: 100%; background: #fff; color: #111; }
 .btn-social .fa-google { color: #ea4335; }
-.btn-apple { background: #000; color: #fff; border-color: #333; }
 .link { background: none; border: 0; color: var(--red-2); cursor: pointer; padding: 0; font-weight: 600; }
 .link-direita { align-self: flex-end; font-size: .88rem; }
 

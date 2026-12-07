@@ -6,7 +6,7 @@
 //   abrirVandinho(pergunta?)  fecharVandinho()  mostrarBotao(true|false)  limparVandinho()
 //   perguntarVandinho(texto, { analisarSerie })   manda a pergunta e devolve a resposta (texto)
 //   buscarRegra({ nome }, esporte)                regra de correção pela câmera de qualquer movimento
-import { usuarioAtual } from "./firebase.js?v=3";
+import { usuarioAtual } from "./firebase.js?v=4";
 import { ESPORTES } from "./esportes.js?v=1";
 
 const API = "/api/vandinho";
