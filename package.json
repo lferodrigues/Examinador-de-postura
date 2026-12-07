@@ -1,0 +1,12 @@
+{
+  "name": "examinador-de-postura",
+  "private": true,
+  "type": "module",
+  "description": "Vandinho - o seu personal: corrige a execução dos exercícios pela câmera do celular, com IA.",
+  "scripts": {
+    "test": "node --test testes/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

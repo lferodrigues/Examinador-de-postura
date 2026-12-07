@@ -1,0 +1,282 @@
+// Função da Vercel: Vandinho - o seu personal (IA).
+//
+//   POST /api/vandinho   Authorization: Bearer <token de login do Firebase>
+//
+//   Chat:   { "pergunta": "texto", "historico": [{ role, content }], "exercicio": { "nome": "Supino reto" },
+//             "resumo": {...série medida pela câmera...}, "analisarSerie": true|false }
+//           200 -> { "resposta": "texto", "restantes": 57 }
+//
+//   Regra:  { "acao": "regra", "exercicio": { "nome": "Supino reto" } }
+//           200 -> { "regra": {...} }   regra de correção pela câmera de qualquer exercício
+//           (assets/js/postura-regras.js -> exercicioDaRegra). A IA monta uma vez por exercício; fica guardada
+//           na memória da função e no aparelho do aluno.
+//
+// A câmera e a detecção do corpo rodam no celular (assets/js/postura.js). Aqui chegam SÓ os números e
+// textos da série (ângulos, repetições, erros), nunca a imagem.
+//
+// Variáveis na Vercel (Settings > Environment Variables):
+//   FIREBASE_API_KEY        a mesma da tela de login (confere o token de quem chama)
+//   IA_URL                  https://api.groq.com/openai/v1  (qualquer API de chat compatível com a OpenAI)
+//   IA_CHAVE                chave da API (gsk_... na GroqCloud; nunca no código)
+//   IA_MODELO               openai/gpt-oss-20b  (ou openai/gpt-oss-120b)
+//   IA_RACIOCINIO           opcional, só nos gpt-oss: low (padrão), medium ou high
+//   IA_LIMITE_DIA           opcional; perguntas por pessoa por dia (padrão 60)
+//   EMAILS_PERMITIDOS       opcional; só estes podem usar a IA. Ex.: "ana@gmail.com, @minhaacademia.com.br"
+import { MEDIDAS, MEDIDAS_DE_MOVIMENTO } from "../assets/js/postura-regras.js";
+
+const MAX_HISTORICO = 10;
+const MAX_TEXTO = 1000;
+const TEMPO_IA = 25000;
+
+const primeiro = (nome) => String(nome || "").trim().split(/\s+/)[0] || "";
+const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const txt = (v, max) => (typeof v === "string" && v.trim() ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
+const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
+
+/* =================== Quem está chamando =================== */
+
+// Confere o token de login no Firebase: { uid, email, nome, verificado }
+async function quemEsta(token) {
+    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + process.env.FIREBASE_API_KEY, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token })
+    });
+    if (!r.ok) return null;
+    const u = (await r.json()).users?.[0];
+    if (!u?.localId) return null;
+    const provedores = (u.providerUserInfo || []).map((p) => p.providerId);
+    // Google e Apple já confirmam o e-mail; quem cadastrou com e-mail e senha precisa confirmar pelo link
+    const verificado = u.emailVerified === true || provedores.some((p) => p === "google.com" || p === "apple.com");
+    return { uid: u.localId, email: String(u.email || "").toLowerCase(), nome: u.displayName || "", verificado };
+}
+
+function permitido(email) {
+    const lista = String(process.env.EMAILS_PERMITIDOS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (!lista.length) return true;
+    return lista.some((item) => (item.startsWith("@") ? email.endsWith(item) : email === item));
+}
+
+// Limite por dia (na memória da função: é um freio contra abuso, não uma conta exata)
+const uso = new Map();
+function contarUso(uid) {
+    const limite = Math.max(1, Number(process.env.IA_LIMITE_DIA) || 60);
+    const chave = uid + ":" + hoje();
+    const n = uso.get(chave) || 0;
+    if (n >= limite) return -1;
+    if (uso.size > 5000) uso.clear();
+    uso.set(chave, n + 1);
+    return limite - n - 1;
+}
+
+/* =================== IA =================== */
+
+const urlDoChat = (u) => (/\/chat\/completions\/?$/.test(u) ? u : u.replace(/\/+$/, "") + "/chat/completions");
+
+// Modelos de raciocínio (gpt-oss, na GroqCloud) pensam antes de responder: pouco raciocínio (mais rápido),
+// sem devolver o raciocínio e com espaço de resposta, para o pensamento não cortar o texto.
+function corpoDoPedido(mensagens, { regra = false } = {}) {
+    const modelo = process.env.IA_MODELO;
+    const corpo = { model: modelo, messages: mensagens, temperature: regra ? 0.2 : 0.5, max_tokens: regra ? 900 : 600 };
+    if (/gpt-oss/i.test(modelo)) {
+        corpo.reasoning_effort = regra ? "medium" : process.env.IA_RACIOCINIO || "low";
+        corpo.include_reasoning = false;
+        corpo.max_tokens = regra ? 3000 : 1500;
+    }
+    return corpo;
+}
+
+// Texto da resposta (alguns provedores mandam em partes, e modelos de raciocínio mandam <think>)
+function textoDa(d) {
+    let c = d?.choices?.[0]?.message?.content;
+    if (Array.isArray(c)) c = c.map((p) => p?.text || "").join("");
+    return String(c || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
+async function perguntarIA(mensagens, opcoes) {
+    const r = await fetch(urlDoChat(process.env.IA_URL), {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.IA_CHAVE, "Content-Type": "application/json" },
+        body: JSON.stringify(corpoDoPedido(mensagens, opcoes)),
+        signal: AbortSignal.timeout(TEMPO_IA)
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+        console.error("vandinho IA:", r.status, String(d?.error?.message || d?.message || "").slice(0, 200));
+        const e = new Error(r.status === 401 || r.status === 403 ? "A chave da IA foi recusada (confira IA_CHAVE na Vercel)."
+            : r.status === 404 ? "Modelo ou endereço da IA não encontrado (confira IA_URL e IA_MODELO na Vercel)."
+            : r.status === 429 ? "O Vandinho está ocupado. Tente de novo em alguns segundos."
+            : "O Vandinho não respondeu agora (" + r.status + ").");
+        e.status = r.status === 429 ? 429 : 502;
+        throw e;
+    }
+    const texto = textoDa(d);
+    if (!texto) throw Object.assign(new Error("O Vandinho respondeu vazio. Tente de novo."), { status: 502 });
+    return texto;
+}
+
+/* =================== Chat =================== */
+
+function instrucoes(nome, exercicio, resumo) {
+    return [
+        "Seu nome é Vandinho, \"o seu personal\": um personal trainer virtual, próximo, animado e direto, sem exagerar nas gírias." +
+            (nome ? ` Você está conversando com ${nome}.` : ""),
+        "Você tira dúvidas sobre execução de exercícios, técnica, respiração, aquecimento e postura, e comenta as séries que o app mede pela câmera do celular (ângulos das articulações, repetições, erros detectados). Você recebe só números e textos, nunca a imagem.",
+        "Regras:",
+        "- Responda em português do Brasil, no máximo 120 palavras. Sem markdown (nada de **, # ou tabelas): texto corrido ou itens curtos começando com •.",
+        "- Use só os dados recebidos; não invente medidas nem repetições. Se a qualidade da medição estiver abaixo de 70% ou houver menos de 3 repetições, avise que a leitura pode estar imprecisa e diga como posicionar a câmera.",
+        "- Ao comentar uma série: comece pelo que foi bem, depois foque no erro mais frequente (o que é, por que importa e 1 ou 2 dicas práticas).",
+        "- No modo livre, o app não conhece as regras do exercício: comente constância da amplitude, ritmo e cansaço no fim da série, e dê as dicas de técnica mais importantes daquele exercício pelo nome.",
+        "- Você é uma IA: não monte nem mude programas de treino com cargas e volumes como se fosse o profissional responsável; para isso, recomende um profissional de educação física.",
+        "- Não faça diagnóstico nem prescrição médica ou de suplementos/remédios. Dor, tontura, falta de ar ou lesão: oriente parar o exercício e procurar um profissional de saúde.",
+        "- Assuntos fora de treino, exercício e hábitos saudáveis: diga em uma frase que você só ajuda com o treino.",
+        exercicio ? "Exercício em foco: " + exercicio : "",
+        resumo ? "Dados da última série medida pelo app (JSON):\n" + resumo : ""
+    ].filter(Boolean).join("\n");
+}
+
+function limparResumo(r) {
+    if (!r || typeof r !== "object" || Array.isArray(r)) return "";
+    let t = JSON.stringify(r);
+    if (t.length > 3500) t = JSON.stringify({ ...r, porRepeticao: undefined });
+    return t.slice(0, 3500);
+}
+
+function limparHistorico(h) {
+    if (!Array.isArray(h)) return [];
+    return h.slice(-MAX_HISTORICO)
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+        .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_TEXTO) }));
+}
+
+/* =================== Regra de correção de um exercício =================== */
+
+const SO_FRENTE = ["joelhos_para_dentro", "desnivel_ombros", "diferenca_lados"];
+export const chaveExercicio = (nome) => String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+
+const PROMPT_REGRA = `Você é especialista em biomecânica e em visão computacional. Um app vê o aluno pela câmera do celular (MediaPipe Pose: ombro, cotovelo, punho, quadril, joelho, tornozelo e pé de cada lado), mede ângulos, conta as repetições e corrige a execução. Gere a regra de correção do exercício pedido.
+Responda SÓ com um JSON (nada antes ou depois), neste formato:
+{"tipo":"reps","vista":"lateral","dica":"...","curta":"...","movimento":{"medida":"...","inicio":0,"fim":0},"checagens":[{"medida":"...","min":0,"max":0,"fase":"movimento","texto":"..."}]}
+Medidas, em graus:
+- angulo_cotovelo: ombro-cotovelo-punho (180 = braço esticado, 90 = dobrado em L)
+- angulo_ombro: quadril-ombro-cotovelo (0 = braço junto ao corpo, 90 = braço na horizontal, 180 = acima da cabeça)
+- angulo_quadril: ombro-quadril-joelho (180 = corpo reto, 90 = sentado)
+- angulo_joelho: quadril-joelho-tornozelo (180 = perna esticada)
+- corpo_reto: ombro-quadril-tornozelo (180 = corpo em linha reta)
+- tronco_vertical: inclinação do tronco (0 = em pé, 90 = deitado)
+- braco_vertical, antebraco_vertical, canela_vertical: inclinação do segmento em relação à vertical (0 = vertical)
+Só na vista "frontal": joelhos_para_dentro (distância entre joelhos ÷ distância entre tornozelos; abaixo de 0.8 = joelhos para dentro), desnivel_ombros (graus), diferenca_lados (graus de diferença entre os lados esquerdo e direito na medida do movimento).
+Regras:
+- "vista": a posição da câmera em que o movimento principal aparece melhor ("lateral" para quase todos; "frontal" para movimentos para os lados, como elevação lateral e abdução).
+- "tipo": "reps" para exercícios com repetições; "tempo" só para isométricos (prancha, isometria, cadeirinha), e aí sem "movimento".
+- "movimento.medida": o ângulo que mais muda no exercício. "inicio" = valor na posição inicial; "fim" = valor no ponto de maior amplitude de uma execução correta. A diferença precisa ser de pelo menos 30°.
+- "checagens": de 1 a 4, os erros mais importantes para a técnica e a segurança, usando só medidas que a câmera vê nessa vista. Use "min" e/ou "max" com folga de uns 10° (a medição tem erro). "fase": "movimento" (só durante a repetição) ou "sempre".
+- Textos em português do Brasil, curtos (até 60 caracteres), no imperativo, como um personal falaria ao vivo. "curta" = o que falar quando o aluno não completa a amplitude. "dica" = onde e como apoiar o celular (até 150 caracteres).
+- Em máquinas e polias, pense no movimento das articulações do aluno.
+- Se o texto pedido não for um exercício físico, responda {"erro":"nao_e_exercicio"}.`;
+
+// Confere tudo o que a IA mandou; devolve só o que o app sabe usar (ou null)
+export function validarRegra(j) {
+    if (!j || typeof j !== "object" || j.erro) return null;
+    const tipo = j.tipo === "tempo" ? "tempo" : "reps";
+    const vista = j.vista === "frontal" ? "frontal" : "lateral";
+    let movimento = null;
+    if (tipo === "reps") {
+        const m = j.movimento || {};
+        const inicio = num(m.inicio, 0, 180), fim = num(m.fim, 0, 180);
+        if (!MEDIDAS_DE_MOVIMENTO.includes(m.medida) || inicio == null || fim == null || Math.abs(fim - inicio) < 25) return null;
+        movimento = { medida: m.medida, inicio, fim };
+    }
+    const checagens = (Array.isArray(j.checagens) ? j.checagens : []).map((c) => {
+        if (!c || !MEDIDAS.includes(c.medida) || (SO_FRENTE.includes(c.medida) && vista !== "frontal")) return null;
+        if (c.medida === "diferenca_lados" && !movimento) return null;
+        const hi = c.medida === "joelhos_para_dentro" ? 3 : 180;
+        const min = num(c.min, 0, hi), max = num(c.max, 0, hi);
+        const texto = txt(c.texto, 80);
+        if ((min == null && max == null) || !texto) return null;
+        const out = { medida: c.medida, fase: c.fase === "movimento" ? "movimento" : "sempre", texto };
+        if (min != null) out.min = min;
+        if (max != null) out.max = max;
+        return out;
+    }).filter(Boolean).slice(0, 4);
+    if (tipo === "tempo" && !checagens.length) return null;
+    return {
+        tipo, vista, movimento, checagens,
+        dica: txt(j.dica, 200) || (vista === "frontal" ? "Celular de frente para você, a uns 2 a 3 metros, com o corpo inteiro aparecendo." : "Celular de lado para você, a uns 2 a 3 metros, com o corpo inteiro aparecendo."),
+        curta: txt(j.curta, 80) || "Faça o movimento completo"
+    };
+}
+
+function jsonDoTexto(t) {
+    const i = t.indexOf("{"), f = t.lastIndexOf("}");
+    if (i < 0 || f <= i) return null;
+    try { return JSON.parse(t.slice(i, f + 1)); } catch { return null; }
+}
+
+const regras = new Map(); // exercício -> regra (memória da função)
+
+async function regraDoExercicio(exercicio, uid, res) {
+    const nome = txt(exercicio?.nome, 120);
+    const chave = chaveExercicio(nome);
+    if (!chave) return res.status(400).json({ erro: "Digite o nome do exercício." });
+    if (regras.has(chave)) return res.status(200).json({ regra: regras.get(chave), nome });
+    if (contarUso(uid) < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
+    const pedido = [{ role: "system", content: PROMPT_REGRA }, { role: "user", content: "Exercício: " + nome }];
+    // Até 2 tentativas: se a 1ª resposta não for um JSON válido, pede de novo
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+        const j = jsonDoTexto(await perguntarIA(pedido, { regra: true }));
+        if (j?.erro === "nao_e_exercicio") return res.status(422).json({ erro: "Isso não parece um exercício. Confira o nome e tente de novo." });
+        const regra = validarRegra(j);
+        if (regra) {
+            if (regras.size > 500) regras.clear();
+            regras.set(chave, regra);
+            return res.status(200).json({ regra, nome });
+        }
+    }
+    return res.status(422).json({ erro: "Não consegui montar a correção deste exercício agora." });
+}
+
+/* =================== Entrada =================== */
+
+export default async function handler(req, res) {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "POST") return res.status(405).json({ erro: "Use POST." });
+    if (!process.env.FIREBASE_API_KEY) return res.status(503).json({ erro: "Falta FIREBASE_API_KEY na Vercel." });
+    if (!process.env.IA_URL || !process.env.IA_CHAVE || !process.env.IA_MODELO) {
+        return res.status(503).json({ erro: "O Vandinho ainda não foi configurado (faltam IA_URL, IA_CHAVE e IA_MODELO na Vercel)." });
+    }
+    const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    if (!token) return res.status(401).json({ erro: "Faça o login de novo." });
+    let corpo;
+    try { corpo = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; }
+    catch { return res.status(400).json({ erro: "Pedido inválido." }); }
+
+    const querRegra = corpo.acao === "regra";
+    const pergunta = String(corpo.pergunta || "").trim().slice(0, 500);
+    const analisar = corpo.analisarSerie === true;
+    const resumo = limparResumo(corpo.resumo);
+    if (!querRegra && !pergunta && !(analisar && resumo)) return res.status(400).json({ erro: "Escreva a sua pergunta." });
+
+    try {
+        const quem = await quemEsta(token);
+        if (!quem) return res.status(401).json({ erro: "Sua sessão expirou. Faça o login de novo." });
+        if (!quem.verificado) return res.status(403).json({ erro: "Confirme o seu e-mail pelo link que enviamos para usar o Vandinho." });
+        if (!permitido(quem.email)) return res.status(403).json({ erro: "Este e-mail não tem acesso ao Vandinho." });
+        if (querRegra) return await regraDoExercicio(corpo.exercicio, quem.uid, res);
+
+        const restantes = contarUso(quem.uid);
+        if (restantes < 0) return res.status(429).json({ erro: "Você usou todas as perguntas de hoje. Amanhã tem mais!" });
+        const exercicio = txt(corpo.exercicio?.nome, 120);
+        const mensagens = [
+            { role: "system", content: instrucoes(primeiro(quem.nome), exercicio, resumo) },
+            ...limparHistorico(corpo.historico),
+            { role: "user", content: pergunta || "Terminei esta série. Como eu fui e o que devo corrigir na próxima?" }
+        ];
+        const resposta = (await perguntarIA(mensagens)).replace(/\*\*|__|^#+\s*/gm, "");
+        return res.status(200).json({ resposta, restantes });
+    } catch (e) {
+        if (e.status) return res.status(e.status).json({ erro: e.message });
+        if (e.name === "TimeoutError") return res.status(504).json({ erro: "O Vandinho demorou demais. Tente de novo." });
+        console.error("vandinho:", e);
+        return res.status(500).json({ erro: "Não foi possível falar com o Vandinho agora." });
+    }
+}

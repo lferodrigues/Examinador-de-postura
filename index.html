@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Vandinho · o seu personal</title>
+    <meta name="description" content="Vandinho, o seu personal: corrige a execução dos exercícios pela câmera do celular, na hora, com inteligência artificial.">
+    <meta name="theme-color" content="#0b0d12">
+    <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="./assets/css/app.css?v=1">
+    <script type="module" src="./assets/js/app.js?v=1"></script>
+</head>
+<body>
+
+<!-- ===== Carregando ===== -->
+<main class="tela tela-centro" id="tela-carregando">
+    <img class="logo-grande pulsa" src="./assets/img/vandinho.svg" alt="" width="96" height="96">
+    <p class="muted" id="carregando-txt">Carregando...</p>
+</main>
+
+<!-- ===== Login ===== -->
+<main class="tela tela-auth" id="tela-login" hidden>
+    <div class="auth-caixa">
+        <header class="auth-topo">
+            <img class="logo-grande" src="./assets/img/vandinho.svg" alt="" width="88" height="88">
+            <h1>Vandinho</h1>
+            <p class="muted">o seu personal · corrige o seu exercício pela câmera</p>
+        </header>
+        <form class="form" id="form-login" novalidate>
+            <label>E-mail
+                <input type="email" id="login-email" autocomplete="email" inputmode="email" required>
+            </label>
+            <label>Senha
+                <span class="senha">
+                    <input type="password" id="login-senha" autocomplete="current-password" required>
+                    <button type="button" class="ver-senha" aria-label="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+                </span>
+            </label>
+            <button type="button" class="link link-direita" data-ir="recuperar">Esqueci a senha</button>
+            <p class="msg" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primario"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+        </form>
+        <div class="ou"><span>ou</span></div>
+        <div class="sociais">
+            <button type="button" class="btn btn-social" data-provedor="google"><i class="fa-brands fa-google"></i> Entrar com Google</button>
+            <button type="button" class="btn btn-social btn-apple" data-provedor="apple"><i class="fa-brands fa-apple"></i> Entrar com Apple</button>
+        </div>
+        <p class="auth-rodape">Não tem conta? <button type="button" class="link" data-ir="cadastro">Criar conta</button></p>
+    </div>
+</main>
+
+<!-- ===== Cadastro ===== -->
+<main class="tela tela-auth" id="tela-cadastro" hidden>
+    <div class="auth-caixa">
+        <header class="auth-topo">
+            <img class="logo-media" src="./assets/img/vandinho.svg" alt="" width="64" height="64">
+            <h1>Criar conta</h1>
+            <p class="muted">Leva menos de um minuto.</p>
+        </header>
+        <form class="form" id="form-cadastro" novalidate>
+            <label>Nome
+                <input type="text" id="cad-nome" autocomplete="name" maxlength="60" required>
+            </label>
+            <label>E-mail
+                <input type="email" id="cad-email" autocomplete="email" inputmode="email" required>
+            </label>
+            <label>Senha <small class="muted">(mínimo 8 caracteres, com letras e números)</small>
+                <span class="senha">
+                    <input type="password" id="cad-senha" autocomplete="new-password" minlength="8" required>
+                    <button type="button" class="ver-senha" aria-label="Mostrar senha"><i class="fa-solid fa-eye"></i></button>
+                </span>
+            </label>
+            <label>Repita a senha
+                <input type="password" id="cad-senha2" autocomplete="new-password" required>
+            </label>
+            <label class="check">
+                <input type="checkbox" id="cad-aceite" required>
+                <span>Entendo que o Vandinho é uma inteligência artificial e não substitui um profissional de educação física ou de saúde.</span>
+            </label>
+            <p class="msg" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primario"><i class="fa-solid fa-user-plus"></i> Criar conta</button>
+        </form>
+        <div class="ou"><span>ou</span></div>
+        <div class="sociais">
+            <button type="button" class="btn btn-social" data-provedor="google"><i class="fa-brands fa-google"></i> Continuar com Google</button>
+            <button type="button" class="btn btn-social btn-apple" data-provedor="apple"><i class="fa-brands fa-apple"></i> Continuar com Apple</button>
+        </div>
+        <p class="auth-rodape">Já tem conta? <button type="button" class="link" data-ir="login">Entrar</button></p>
+    </div>
+</main>
+
+<!-- ===== Recuperar senha ===== -->
+<main class="tela tela-auth" id="tela-recuperar" hidden>
+    <div class="auth-caixa">
+        <header class="auth-topo">
+            <span class="icone-redondo"><i class="fa-solid fa-key"></i></span>
+            <h1>Recuperar senha</h1>
+            <p class="muted">Digite o e-mail da sua conta. Enviaremos um link para você criar uma senha nova.</p>
+        </header>
+        <form class="form" id="form-recuperar" novalidate>
+            <label>E-mail
+                <input type="email" id="rec-email" autocomplete="email" inputmode="email" required>
+            </label>
+            <p class="msg" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primario"><i class="fa-solid fa-paper-plane"></i> Enviar link</button>
+        </form>
+        <p class="auth-rodape"><button type="button" class="link" data-ir="login"><i class="fa-solid fa-arrow-left"></i> Voltar para o login</button></p>
+    </div>
+</main>
+
+<!-- ===== Confirmar e-mail (cadastro com e-mail e senha) ===== -->
+<main class="tela tela-auth" id="tela-verificar" hidden>
+    <div class="auth-caixa">
+        <header class="auth-topo">
+            <span class="icone-redondo"><i class="fa-solid fa-envelope-circle-check"></i></span>
+            <h1>Confirme o seu e-mail</h1>
+            <p class="muted">Enviamos um link para <strong id="verificar-email"></strong>. Abra o e-mail (veja também o spam), toque no link e volte aqui.</p>
+        </header>
+        <p class="msg" role="alert" hidden></p>
+        <div class="form">
+            <button type="button" class="btn btn-primario" id="verificar-pronto"><i class="fa-solid fa-circle-check"></i> Já confirmei</button>
+            <button type="button" class="btn btn-secundario" id="verificar-reenviar"><i class="fa-solid fa-rotate-right"></i> Reenviar o e-mail</button>
+        </div>
+        <p class="auth-rodape"><button type="button" class="link" data-sair>Sair e usar outra conta</button></p>
+    </div>
+</main>
+
+<!-- ===== App: Vandinho ao vivo ===== -->
+<div class="tela" id="tela-app" hidden>
+    <header class="topo">
+        <img class="topo-logo" src="./assets/img/vandinho.svg" alt="" width="40" height="40">
+        <div class="topo-txt"><strong>Vandinho</strong><small>o seu personal</small></div>
+        <button type="button" class="topo-usuario" id="menu-usuario" aria-haspopup="true" aria-expanded="false">
+            <span id="usuario-inicial">?</span>
+        </button>
+        <div class="menu" id="menu" hidden>
+            <p><strong id="usuario-nome"></strong><small id="usuario-email"></small></p>
+            <button type="button" data-sair><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+        </div>
+    </header>
+
+    <main class="conteudo" id="view-postura">
+        <section class="bloco po-escolha">
+            <h2 class="po-titulo"><img src="./assets/img/vandinho.svg" alt="" width="36" height="36"> <span>Qual exercício você vai fazer?</span></h2>
+            <p class="po-intro muted">Escolha um da lista ou digite qualquer outro. Apoie o celular, faça a série e o Vandinho corrige na hora, na tela e por voz.</p>
+            <div class="po-exercicios" id="po-exercicios" role="group" aria-label="Exercício"></div>
+            <form class="po-outro" id="po-outro">
+                <input type="text" id="po-outro-nome" list="po-sugestoes-ex" maxlength="80" placeholder="Outro exercício (ex.: supino reto, leg press)" aria-label="Outro exercício" autocomplete="off">
+                <button type="submit" class="btn btn-secundario" aria-label="Usar este exercício"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
+                <datalist id="po-sugestoes-ex">
+                    <option value="Supino reto"><option value="Supino inclinado"><option value="Leg press 45"><option value="Cadeira extensora">
+                    <option value="Mesa flexora"><option value="Remada curvada"><option value="Remada baixa"><option value="Puxada frontal">
+                    <option value="Desenvolvimento com halteres"><option value="Elevação lateral"><option value="Tríceps testa"><option value="Tríceps na polia">
+                    <option value="Levantamento terra"><option value="Stiff"><option value="Afundo"><option value="Agachamento búlgaro">
+                    <option value="Elevação pélvica"><option value="Panturrilha em pé"><option value="Abdominal supra"><option value="Burpee">
+                </datalist>
+            </form>
+            <div class="po-escolhido" id="po-escolhido" hidden>
+                <small>Exercício</small>
+                <strong id="po-escolhido-nome"></strong>
+                <p id="po-escolhido-modo"></p>
+                <button type="button" id="po-escolhido-sair" aria-label="Escolher outro exercício"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="po-dica"><i class="fa-solid fa-mobile-screen"></i> <span id="po-dica"></span></p>
+            <div class="po-botoes">
+                <button type="button" class="btn btn-primario" id="po-iniciar"><i class="fa-solid fa-play"></i> Começar</button>
+                <button type="button" class="btn btn-secundario" id="po-camera" title="Trocar câmera"><i class="fa-solid fa-camera-rotate"></i> Câmera</button>
+                <button type="button" class="btn btn-secundario" id="po-voz" aria-pressed="true"></button>
+            </div>
+            <p class="po-status" id="po-status" role="status" hidden></p>
+        </section>
+
+        <div class="po-palco" id="po-palco" hidden>
+            <video id="po-video" playsinline muted></video>
+            <canvas id="po-canvas"></canvas>
+            <div class="po-contador"><strong id="po-reps">0</strong><small id="po-reps-rotulo">repetições</small><em id="po-extra"></em></div>
+            <div class="po-contagem" id="po-contagem" hidden></div>
+            <p class="po-msg" id="po-msg" aria-live="polite" hidden></p>
+        </div>
+
+        <section class="bloco po-resultado" id="po-resultado" hidden>
+            <h2><i class="fa-solid fa-clipboard-check"></i> <span id="po-res-titulo">Resultado</span></h2>
+            <div class="numeros" id="po-res-numeros"></div>
+            <ul class="po-res-lista" id="po-res-lista"></ul>
+            <div class="po-ia" id="po-ia" hidden>
+                <img src="./assets/img/vandinho.svg" alt="" width="44" height="44">
+                <div><strong>Vandinho diz:</strong><p id="po-ia-txt"></p></div>
+            </div>
+        </section>
+
+        <button type="button" class="btn btn-secundario po-conversar" id="po-conversar"><i class="fa-solid fa-comments"></i> Conversar com o Vandinho</button>
+        <p class="po-aviso"><i class="fa-solid fa-shield-halved"></i> <span>O vídeo fica só no seu celular: para a IA vão apenas os números da série (ângulos, repetições e erros). O Vandinho é uma IA e não substitui um profissional. Sentiu dor? Pare o exercício.</span></p>
+    </main>
+</div>
+
+<div class="aviso-flutuante" id="aviso" role="status" hidden></div>
+</body>
+</html>
