@@ -7,12 +7,18 @@
     <meta name="description" content="Vandinho, o seu personal: corrige a sua técnica em musculação, funcional, corrida, beach tennis, muay thai, jiu-jitsu, capoeira e natação pela câmera do celular, com inteligência artificial.">
     <meta name="theme-color" content="#0b0d12">
     <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/img/icones/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Vandinho">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=3">
-    <script type="module" src="./assets/js/app.js?v=3"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=4">
+    <script type="module" src="./assets/js/app.js?v=4"></script>
 </head>
 <body>
 
@@ -50,6 +56,16 @@
             <button type="button" class="btn btn-social btn-apple" data-provedor="apple"><i class="fa-brands fa-apple"></i> Entrar com Apple</button>
         </div>
         <p class="auth-rodape">Não tem conta? <button type="button" class="link" data-ir="cadastro">Criar conta</button></p>
+        <div class="pwa-cartao" hidden>
+            <img src="./assets/img/icones/icone-192.png" alt="" width="44" height="44">
+            <div class="pwa-txt">
+                <strong>Instale o Vandinho</strong>
+                <small class="pwa-so-botao">Fica na tela inicial e abre em tela cheia, como um app.</small>
+                <small class="pwa-so-iphone">No Safari, toque em <i class="fa-solid fa-arrow-up-from-bracket"></i> <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</small>
+            </div>
+            <button type="button" class="btn btn-primario pwa-so-botao" data-pwa-instalar>Instalar</button>
+            <button type="button" class="pwa-fechar" data-pwa-fechar aria-label="Agora não"><i class="fa-solid fa-xmark"></i></button>
+        </div>
     </div>
 </main>
 
@@ -191,6 +207,7 @@
         <div class="menu" id="menu" hidden>
             <p><strong id="usuario-nome"></strong><small id="usuario-email"></small></p>
             <button type="button" id="menu-perfil"><i class="fa-solid fa-user-pen"></i> Meu perfil</button>
+            <button type="button" id="menu-instalar" data-pwa-instalar hidden><i class="fa-solid fa-mobile-screen-button"></i> Instalar o app</button>
             <button type="button" data-sair><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
         </div>
     </header>
@@ -201,6 +218,16 @@
             <h1>Qual é o seu esporte hoje?</h1>
             <p class="muted">O Vandinho corrige a sua técnica pela câmera, ao vivo ou num vídeo gravado de até 30 segundos.</p>
         </section>
+        <div class="pwa-cartao" hidden>
+            <img src="./assets/img/icones/icone-192.png" alt="" width="44" height="44">
+            <div class="pwa-txt">
+                <strong>Instale o Vandinho</strong>
+                <small class="pwa-so-botao">Fica na tela inicial e abre em tela cheia, como um app.</small>
+                <small class="pwa-so-iphone">No Safari, toque em <i class="fa-solid fa-arrow-up-from-bracket"></i> <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</small>
+            </div>
+            <button type="button" class="btn btn-primario pwa-so-botao" data-pwa-instalar>Instalar</button>
+            <button type="button" class="pwa-fechar" data-pwa-fechar aria-label="Agora não"><i class="fa-solid fa-xmark"></i></button>
+        </div>
         <div class="esportes-grade" id="esportes-grade"></div>
         <section class="bloco" id="meus-videos-bloco">
             <h2><i class="fa-solid fa-film"></i> Meus vídeos <small class="muted">(ficam 30 dias)</small></h2>
@@ -290,5 +317,9 @@
 </div>
 
 <div class="aviso-flutuante" id="aviso" role="status" hidden></div>
+<div class="pwa-atualizar" id="pwa-atualizar" role="status" hidden>
+    <span><i class="fa-solid fa-rotate"></i> Nova versão do Vandinho</span>
+    <button type="button" class="btn btn-primario" id="pwa-atualizar-btn">Atualizar</button>
+</div>
 </body>
 </html>

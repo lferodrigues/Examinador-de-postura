@@ -9,6 +9,7 @@ import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?
 import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=3";
 import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=2";
 import { ESPORTES } from "./esportes.js?v=1";
+import { iniciarPwa } from "./pwa.js?v=1";
 import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,8 @@ let perfil = null;          // documento usuarios/{uid}
 let fotoCadastro = null;    // arquivo escolhido no cadastro (convertido depois que a conta existe)
 let fotoPerfil;             // tela de perfil: undefined = sem mudança, null = remover, string = nova foto WebP
 let cadastroPendente = null; // dados do cadastro esperando a conta ser criada
+// Atalho do app instalado (ex.: /?esporte=corrida): abre o esporte direto depois do login
+let esporteDoAtalho = new URLSearchParams(location.search).get("esporte");
 
 /* =================== Telas =================== */
 
@@ -317,7 +320,7 @@ function entrarNoApp(u) {
     $("usuario-inicial").textContent = (nome[0] || "?").toUpperCase();
     $("usuario-nome").textContent = nome;
     $("usuario-email").textContent = u.email || "";
-    if (location.hash) history.replaceState(null, "", location.pathname);
+    if (location.hash || location.search) history.replaceState(null, "", location.pathname);
     mostrar("app");
     iniciarVandinho({ nome });
     if (!appMontado) {
@@ -325,8 +328,10 @@ function entrarNoApp(u) {
         configurarPostura({ aviso, voltar: mostrarEsportes, nome: () => perfil?.nome || usuario?.displayName || "", atualizarVideos: desenharMeusVideos });
     }
     // Tela principal: escolha do esporte (o último usado fica marcado)
-    lerEsporte(u.uid).then((e) => { esporteAtual = e; desenharEsportes(); }).catch(() => {});
+    lerEsporte(u.uid).then((e) => { if (!$("view-esportes").hidden) { esporteAtual = e; desenharEsportes(); } }).catch(() => {});
     mostrarEsportes();
+    if (esporteDoAtalho && ESPORTES[esporteDoAtalho]) irParaEsporte(esporteDoAtalho);
+    esporteDoAtalho = null;
 }
 
 // Depois do login (e do e-mail confirmado): carrega o perfil; se faltar algo, pede antes de entrar
@@ -348,6 +353,7 @@ async function abrirConta(u) {
 /* =================== Início =================== */
 
 async function iniciar() {
+    iniciarPwa();
     ligarFormularios();
     try {
         await iniciarFirebase();

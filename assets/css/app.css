@@ -363,3 +363,26 @@ label.btn.desativado { opacity: .5; pointer-events: none; }
     display: grid; place-items: center; cursor: pointer; text-decoration: none;
 }
 .mv-acoes [data-acao="apagar"] { color: var(--erro); }
+
+/* PWA: instalar e atualizar (pwa.js) */
+.pwa-cartao {
+    display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px 12px 12px 14px;
+    background: var(--card); border: 1px solid rgba(var(--red-2-rgb), .45); border-radius: var(--raio);
+}
+.pwa-cartao[hidden] { display: none; }
+.pwa-cartao img { width: 44px; height: 44px; flex: none; }
+.pwa-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.pwa-txt small { color: var(--muted); font-size: .8rem; }
+.pwa-cartao .btn { width: auto; padding: 10px 14px; flex: none; }
+.pwa-fechar { flex: none; background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 6px; cursor: pointer; align-self: flex-start; }
+body[data-pwa="iphone"] .pwa-so-botao, body:not([data-pwa="iphone"]) .pwa-so-iphone { display: none; }
+.pwa-atualizar {
+    position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 95;
+    display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px);
+    background: #f3f4f6; color: #111; padding: 8px 8px 8px 14px; border-radius: 14px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+.pwa-atualizar[hidden] { display: none; }
+.pwa-atualizar .btn { width: auto; padding: 8px 14px; }
+@media (display-mode: standalone) {
+    body { overscroll-behavior-y: none; }
+}

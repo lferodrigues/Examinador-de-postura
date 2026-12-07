@@ -10,6 +10,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
   - o **vídeo com as correções desenhadas**, em **480p**, que fica salvo na plataforma por **30 dias**;
   - um **PDF explicativo** com os números, os pontos de atenção, o comentário do Vandinho e **prints do vídeo** nos momentos dos erros.
 - O Vandinho tem uma **base de conhecimento de cada esporte** (técnica, erros comuns e regras atuais de competição) e responde dúvidas no chat.
+- **App instalável (PWA):** dá para instalar na tela inicial do celular (Android e iPhone) e do computador. Abre em tela cheia, com ícone próprio e atalhos para os esportes.
 - Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento e **foto em WebP**.
 
 ## Como funciona
@@ -63,6 +64,17 @@ Para atualizar, edite o texto e a data em `assets/js/esportes.js`.
 - Em **Meus vídeos** (tela dos esportes), a pessoa assiste, baixa o PDF ou apaga antes do prazo.
 - O link de cada arquivo é longo e aleatório: só quem tem o link abre.
 
+### App instalável (PWA)
+
+- **Android e computador (Chrome, Edge):** aparece o cartão **Instalar o Vandinho** na tela de login e na tela dos esportes, e o item **Instalar o app** no menu da conta.
+- **iPhone (Safari):** o cartão explica o caminho: **Compartilhar → Adicionar à Tela de Início**.
+- **Atalhos:** segurando o ícone do app (Android), dá para abrir direto Musculação, Corrida, Beach tennis ou Muay thai.
+- **Mais rápido:** os arquivos do app, o Firebase, o MediaPipe e o modelo do corpo ficam guardados no aparelho depois do primeiro uso.
+- **Sem internet:** o app abre a última versão guardada. O login, a IA e o salvamento dos vídeos precisam de internet.
+- **Versão nova:** quando você publica uma mudança, aparece **Nova versão do Vandinho → Atualizar**. O app nunca recarrega sozinho (para não cortar uma gravação).
+
+Ao mudar arquivos do app, aumente o `?v=` do arquivo (em `index.html` ou nos `import`), atualize a lista `ESSENCIAIS` e aumente `VERSAO` em `sw.js`.
+
 ### Desempenho
 
 O detector roda no processador do celular. Para a câmera não travar, ele roda no máximo ~30 vezes por segundo e nunca ocupa mais que ~70% do tempo, e é "aquecido" ao abrir a página. A câmera é pedida em 640 × 480.
@@ -70,11 +82,15 @@ O detector roda no processador do celular. Para a câmera não travar, ele roda 
 ## Estrutura
 
 ```
+manifest.webmanifest        nome, ícones, cores e atalhos do app instalado (PWA)
+sw.js                       service worker: cache do app e das bibliotecas, funcionamento sem internet
+assets/img/icones/          ícones do app (192, 512, maskable e Apple)
 index.html                  telas: login, cadastro, recuperar senha, confirmar e-mail, esportes, análise e player
 assets/css/app.css          estilos
 assets/img/vandinho.svg     avatar do Vandinho (também é o ícone da aba)
 assets/js/app.js            entrada: login, perfil e tela dos esportes
 assets/js/esportes.js       os 8 esportes: movimentos, dicas de câmera e base de conhecimento
+assets/js/pwa.js            registra o service worker, botão de instalar e aviso de versão nova
 assets/js/firebase.js       configuração do Firebase, Authentication, Analytics e mensagens de erro
 assets/js/perfil.js         perfil, esporte e lista de vídeos no Realtime Database; foto em WebP
 assets/js/perfil-util.js    validação do WhatsApp e da data de nascimento
