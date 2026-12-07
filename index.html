@@ -17,8 +17,8 @@
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=4">
-    <script type="module" src="./assets/js/app.js?v=4"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=5">
+    <script type="module" src="./assets/js/app.js?v=5"></script>
 </head>
 <body>
 
@@ -261,6 +261,7 @@
                 <button type="button" role="tab" class="po-modo" data-modo="gravado" aria-selected="false"><i class="fa-solid fa-film"></i> Vídeo gravado</button>
             </div>
             <p class="po-dica"><i class="fa-solid fa-mobile-screen"></i> <span id="po-dica"></span></p>
+            <p class="po-ultimo" id="po-ultimo" hidden></p>
             <div class="po-botoes" id="po-botoes-aovivo">
                 <button type="button" class="btn btn-primario" id="po-iniciar"><i class="fa-solid fa-play"></i> Começar</button>
                 <button type="button" class="btn btn-secundario" id="po-camera" title="Trocar câmera"><i class="fa-solid fa-camera-rotate"></i> Câmera</button>
@@ -290,6 +291,11 @@
             <h2><i class="fa-solid fa-clipboard-check"></i> <span id="po-res-titulo">Resultado</span></h2>
             <div class="numeros" id="po-res-numeros"></div>
             <ul class="po-res-lista" id="po-res-lista"></ul>
+            <div class="po-evolucao" id="po-evolucao" hidden>
+                <h3><i class="fa-solid fa-chart-line"></i> <span id="po-evolucao-titulo">Evolução desde o último teste</span></h3>
+                <p id="po-evolucao-veredito"></p>
+                <ul id="po-evolucao-lista"></ul>
+            </div>
             <div class="po-ia" id="po-ia" hidden>
                 <img src="./assets/img/vandinho.svg" alt="" width="44" height="44">
                 <div><strong>Vandinho diz:</strong><p id="po-ia-txt"></p></div>

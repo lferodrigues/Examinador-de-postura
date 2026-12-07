@@ -109,6 +109,7 @@ function instrucoes(nome, esporte, exercicio, resumo) {
         "- Responda em português do Brasil, no máximo 120 palavras. Sem markdown (nada de **, # ou tabelas): texto corrido ou itens curtos começando com •.",
         "- Use só os dados recebidos; não invente medidas nem repetições. Se a qualidade da medição estiver abaixo de 70% ou houver menos de 3 repetições, avise que a leitura pode estar imprecisa e diga como posicionar a câmera.",
         "- Ao comentar uma série: comece pelo que foi bem, depois foque no erro mais frequente (o que é, por que importa e 1 ou 2 dicas práticas).",
+        "- Se os dados tiverem \"evolucao\" (comparação com o teste anterior do mesmo movimento), comece pela evolução: diga com os números o que melhorou e o que piorou desde a data do último teste e elogie o erro corrigido; depois siga com a dica principal. Não invente testes que não estão nos dados.",
         "- No modo livre, o app não conhece as regras do exercício: comente constância da amplitude, ritmo e cansaço no fim da série, e dê as dicas de técnica mais importantes daquele exercício pelo nome.",
         "- Você é uma IA: não monte nem mude programas de treino com cargas e volumes como se fosse o profissional responsável; para isso, recomende um profissional de educação física.",
         "- Não faça diagnóstico nem prescrição médica ou de suplementos/remédios. Dor, tontura, falta de ar ou lesão: oriente parar o exercício e procurar um profissional de saúde.",
