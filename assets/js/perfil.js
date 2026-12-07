@@ -1,45 +1,87 @@
-// Perfil do usuário no Firestore: usuarios/{uid}
-//   { nome, email, whatsapp: "+55DDNNNNNNNNN", nascimento: "AAAA-MM-DD", foto: "data:image/webp;base64,..." | null,
-//     provedor: "password" | "google.com" | "apple.com", criadoEm, atualizadoEm }
-// A foto é guardada no próprio documento, já em WebP 256 × 256 (sem Firebase Storage, que exige plano pago).
-// Quem pode ler e gravar: só o próprio usuário (firestore.rules).
-import { appFirebase, usuarioAtual } from "./firebase.js?v=2";
+// Dados do usuário no Realtime Database (regras em database.rules.json):
+//   usuarios/{uid}/perfil   { nome, email, whatsapp: "+55DDNNNNNNNNN", nascimento: "AAAA-MM-DD",
+//                             foto: "data:image/webp;base64,..." (opcional), provedor, criadoEm, atualizadoEm }
+//   usuarios/{uid}/esporte  último esporte escolhido
+//   usuarios/{uid}/videos/{id}  { url, pdf, esporte, movimento, modo, duracaoSeg, repeticoes, analise, criadoEm, expiraEm }
+// A foto é guardada no próprio perfil, já em WebP 256 × 256 (sem Storage, que exige plano pago).
+import { appFirebase, usuarioAtual } from "./firebase.js?v=3";
 import { FOTO_PREFIXO, FOTO_MAX } from "./perfil-util.js?v=1";
 
-const SDK = "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-let fs = null;   // módulo do Firestore (carregado só depois do login, para não atrasar a tela de entrada)
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+let rtdb = null;   // módulo do Realtime Database (carregado só depois do login, para não atrasar a tela de entrada)
 let db = null;
 
 async function banco() {
-    if (!fs) {
-        fs = await import(SDK);
-        db = fs.getFirestore(appFirebase());
+    if (!rtdb) {
+        rtdb = await import(SDK);
+        db = rtdb.getDatabase(appFirebase());
     }
-    return { fs, db };
+    return { r: rtdb, db };
 }
 
 export async function carregarPerfil(uid) {
-    const { fs, db } = await banco();
-    const s = await fs.getDoc(fs.doc(db, "usuarios", uid));
-    return s.exists() ? s.data() : null;
+    const { r, db } = await banco();
+    const s = await r.get(r.ref(db, `usuarios/${uid}/perfil`));
+    return s.exists() ? s.val() : null;
 }
 
 // Grava o perfil inteiro (o banco confere cada campo)
 export async function salvarPerfil(user, dados, anterior = null) {
-    const { fs, db } = await banco();
+    const { r, db } = await banco();
     const provedor = user.providerData.find((p) => p.providerId !== "password")?.providerId || "password";
-    const doc = {
+    const perfil = {
         nome: dados.nome,
-        email: user.email || null,
         whatsapp: dados.whatsapp,
         nascimento: dados.nascimento,
-        foto: dados.foto || null,
         provedor,
-        criadoEm: anterior?.criadoEm || fs.serverTimestamp(),
-        atualizadoEm: fs.serverTimestamp()
+        criadoEm: anterior?.criadoEm || r.serverTimestamp(),
+        atualizadoEm: r.serverTimestamp()
     };
-    await fs.setDoc(fs.doc(db, "usuarios", user.uid), doc);
-    return { ...doc, criadoEm: anterior?.criadoEm || null };
+    if (user.email) perfil.email = user.email;
+    if (dados.foto) perfil.foto = dados.foto;
+    await r.set(r.ref(db, `usuarios/${user.uid}/perfil`), perfil);
+    return { ...perfil, criadoEm: anterior?.criadoEm || Date.now(), atualizadoEm: Date.now() };
+}
+
+export async function lerEsporte(uid) {
+    const { r, db } = await banco();
+    const s = await r.get(r.ref(db, `usuarios/${uid}/esporte`)).catch(() => null);
+    return s?.exists() ? s.val() : null;
+}
+
+export async function salvarEsporte(uid, esporte) {
+    const { r, db } = await banco();
+    await r.set(r.ref(db, `usuarios/${uid}/esporte`), esporte).catch(() => {});
+}
+
+/* =================== Vídeos (30 dias) =================== */
+
+export async function salvarVideo(uid, dados) {
+    const { r, db } = await banco();
+    const novo = r.push(r.ref(db, `usuarios/${uid}/videos`));
+    const registro = { ...dados, criadoEm: r.serverTimestamp() };
+    Object.keys(registro).forEach((k) => registro[k] == null && delete registro[k]);
+    await r.set(novo, registro);
+    return novo.key;
+}
+
+// Lista os vídeos ainda válidos (mais novos primeiro) e apaga do banco os vencidos
+export async function listarVideos(uid) {
+    const { r, db } = await banco();
+    const s = await r.get(r.ref(db, `usuarios/${uid}/videos`));
+    const agora = Date.now();
+    const lista = [];
+    s.forEach((filho) => {
+        const v = { id: filho.key, ...filho.val() };
+        if (v.expiraEm && v.expiraEm < agora) r.remove(filho.ref).catch(() => {});
+        else lista.push(v);
+    });
+    return lista.sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+}
+
+export async function apagarVideoDoBanco(uid, id) {
+    const { r, db } = await banco();
+    await r.remove(r.ref(db, `usuarios/${uid}/videos/${id}`));
 }
 
 /* =================== Foto em WebP =================== */

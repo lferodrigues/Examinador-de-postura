@@ -1,0 +1,45 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "perfil": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['nome', 'whatsapp', 'nascimento', 'provedor', 'criadoEm', 'atualizadoEm'])",
+          "nome": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60" },
+          "email": { ".validate": "newData.isString() && auth.token.email != null && newData.val() === auth.token.email" },
+          "whatsapp": { ".validate": "newData.isString() && newData.val().matches(/^[+]55[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]?$/)" },
+          "nascimento": { ".validate": "newData.isString() && newData.val().matches(/^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+          "foto": { ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().beginsWith('data:image/webp;base64,')" },
+          "provedor": { ".validate": "newData.val() === 'password' || newData.val() === 'google.com' || newData.val() === 'apple.com'" },
+          "criadoEm": { ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === now) || newData.val() === data.val())" },
+          "atualizadoEm": { ".validate": "newData.val() === now" },
+          "$outro": { ".validate": false }
+        },
+        "esporte": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && (newData.val() === 'musculacao' || newData.val() === 'funcional' || newData.val() === 'corrida' || newData.val() === 'beach-tennis' || newData.val() === 'muay-thai' || newData.val() === 'jiu-jitsu' || newData.val() === 'capoeira' || newData.val() === 'natacao')"
+        },
+        "videos": {
+          "$id": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['url', 'esporte', 'movimento', 'modo', 'criadoEm', 'expiraEm'])",
+            "url": { ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().contains('.blob.vercel-storage.com/videos/' + $uid + '/')" },
+            "pdf": { ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().contains('.blob.vercel-storage.com/videos/' + $uid + '/')" },
+            "esporte": { ".validate": "newData.isString() && (newData.val() === 'musculacao' || newData.val() === 'funcional' || newData.val() === 'corrida' || newData.val() === 'beach-tennis' || newData.val() === 'muay-thai' || newData.val() === 'jiu-jitsu' || newData.val() === 'capoeira' || newData.val() === 'natacao')" },
+            "movimento": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120" },
+            "modo": { ".validate": "newData.val() === 'gravado' || newData.val() === 'aovivo'" },
+            "duracaoSeg": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600" },
+            "repeticoes": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+            "analise": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+            "criadoEm": { ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === now) || newData.val() === data.val())" },
+            "expiraEm": { ".validate": "newData.isNumber() && newData.val() <= now + 2592000000 + 3600000" },
+            "$outro": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

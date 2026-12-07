@@ -10,6 +10,7 @@ process.env.IA_LIMITE_DIA = "5";
 const usuarios = {
     "tok-ana": { localId: "u1", email: "ana@x.com", displayName: "Ana Souza", emailVerified: true, providerUserInfo: [{ providerId: "password" }] },
     "tok-bob": { localId: "u2", email: "bob@x.com", displayName: "Bob", emailVerified: false, providerUserInfo: [{ providerId: "password" }] },
+    "tok-carla": { localId: "u4", email: "carla@x.com", displayName: "Carla", emailVerified: true, providerUserInfo: [{ providerId: "google.com" }] },
     "tok-apple": { localId: "u3", email: "x@privaterelay.appleid.com", emailVerified: false, providerUserInfo: [{ providerId: "apple.com" }] }
 };
 let enviadoIA = null, chamadasRegra = 0, respostaRegra = [];
@@ -44,7 +45,7 @@ test("responde com o Vandinho, limpa o texto e manda o resumo e o exercício", a
     assert.match(sistema, /Vandinho/);
     assert.match(sistema, /Ana\./);
     assert.match(sistema, /"repeticoes":5/);
-    assert.match(sistema, /Exercício em foco: Agachamento/);
+    assert.match(sistema, /Movimento em foco: Agachamento/);
     assert.equal(enviadoIA.reasoning_effort, "low");
     assert.equal(enviadoIA.include_reasoning, false);
 });
@@ -79,6 +80,20 @@ test("regra do exercício: valida, tenta de novo e reaproveita", async () => {
     respostaRegra = ['{"erro":"nao_e_exercicio"}'];
     r = await chamar({ acao: "regra", exercicio: { nome: "bolo de cenoura" } }, "tok-apple");
     assert.equal(r.c, 422);
+});
+
+test("esporte: o conhecimento do esporte vai no prompt do chat e da regra", async () => {
+    let r = await chamar({ pergunta: "como girar o pé no chute?", esporte: "muay-thai" }, "tok-carla");
+    assert.equal(r.c, 200);
+    assert.match(enviadoIA.messages[0].content, /Esporte escolhido: Muay thai/);
+    assert.match(enviadoIA.messages[0].content, /IFMA/);
+    r = await chamar({ pergunta: "oi", esporte: "inventado" }, "tok-carla");
+    assert.doesNotMatch(enviadoIA.messages[0].content, /Esporte escolhido/);
+    respostaRegra = ['{"tipo":"reps","vista":"lateral","movimento":{"medida":"angulo_joelho","inicio":90,"fim":170},"checagens":[{"medida":"tronco_vertical","max":30,"texto":"Tronco firme"}]}'];
+    r = await chamar({ acao: "regra", esporte: "muay-thai", exercicio: { nome: "Teep (chute frontal)" } }, "tok-carla");
+    assert.equal(r.c, 200, JSON.stringify(r.d));
+    assert.match(enviadoIA.messages[0].content, /Contexto do esporte \(Muay thai\)/);
+    assert.match(enviadoIA.messages[1].content, /Esporte: Muay thai\. Movimento: Teep/);
 });
 
 test("limite por dia", async () => {

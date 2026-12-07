@@ -1,13 +1,14 @@
 // Entrada do app: login (e-mail e senha, Google, Apple), cadastro, recuperação de senha,
 // confirmação de e-mail, perfil (foto em WebP, WhatsApp, nascimento; Firestore usuarios/{uid})
-// e, depois do login, o Vandinho ao vivo (câmera) com o chat.
+// e, depois do login, a escolha do esporte e o Vandinho (câmera ao vivo ou vídeo gravado) com o chat.
 import {
     iniciarFirebase, aoMudarUsuario, entrarComEmail, cadastrar, enviarNovaSenha, entrarComProvedor, reenviarConfirmacao,
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
-} from "./firebase.js?v=2";
-import { iniciarVandinho, limparVandinho } from "./vandinho.js?v=2";
-import { configurarPostura, pararPostura } from "./postura.js?v=2";
-import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl } from "./perfil.js?v=1";
+} from "./firebase.js?v=3";
+import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=3";
+import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=3";
+import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=2";
+import { ESPORTES } from "./esportes.js?v=1";
 import { normalizarWhatsapp, formatarWhatsapp, mascararWhatsapp, validarNascimento, perfilCompleto } from "./perfil-util.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -271,6 +272,43 @@ async function abrirPerfil(completar) {
 
 /* =================== Depois do login =================== */
 
+/* =================== Esportes =================== */
+
+let esporteAtual = null;
+
+function desenharEsportes() {
+    $("esportes-grade").replaceChildren(...Object.entries(ESPORTES).map(([id, e]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "esporte" + (id === esporteAtual ? " ultimo" : "");
+        b.dataset.esporte = id;
+        b.innerHTML = `<span class="esporte-ico"><i class="fa-solid ${e.icone}"></i></span><strong></strong><small></small>`;
+        b.querySelector("strong").textContent = e.nome;
+        b.querySelector("small").textContent = e.resumo;
+        b.addEventListener("click", () => irParaEsporte(id));
+        return b;
+    }));
+}
+
+function mostrarEsportes() {
+    pararPostura();
+    $("view-postura").hidden = true;
+    $("view-esportes").hidden = false;
+    definirContexto({ esporte: null, exercicio: null, resumo: null });
+    desenharEsportes();
+    desenharMeusVideos();
+    window.scrollTo(0, 0);
+}
+
+function irParaEsporte(id) {
+    esporteAtual = id;
+    if (usuario) salvarEsporte(usuario.uid, id);
+    $("view-esportes").hidden = true;
+    $("view-postura").hidden = false;
+    abrirEsporte(id);
+    window.scrollTo(0, 0);
+}
+
 function entrarNoApp(u) {
     const nome = perfil?.nome || u.displayName || u.email?.split("@")[0] || "";
     $("usuario-foto").hidden = !perfil?.foto;
@@ -282,7 +320,13 @@ function entrarNoApp(u) {
     if (location.hash) history.replaceState(null, "", location.pathname);
     mostrar("app");
     iniciarVandinho({ nome });
-    if (!appMontado) { appMontado = true; configurarPostura({ aviso }); }
+    if (!appMontado) {
+        appMontado = true;
+        configurarPostura({ aviso, voltar: mostrarEsportes, nome: () => perfil?.nome || usuario?.displayName || "", atualizarVideos: desenharMeusVideos });
+    }
+    // Tela principal: escolha do esporte (o último usado fica marcado)
+    lerEsporte(u.uid).then((e) => { esporteAtual = e; desenharEsportes(); }).catch(() => {});
+    mostrarEsportes();
 }
 
 // Depois do login (e do e-mail confirmado): carrega o perfil; se faltar algo, pede antes de entrar

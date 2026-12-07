@@ -4,15 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Vandinho · o seu personal</title>
-    <meta name="description" content="Vandinho, o seu personal: corrige a execução dos exercícios pela câmera do celular, na hora, com inteligência artificial.">
+    <meta name="description" content="Vandinho, o seu personal: corrige a sua técnica em musculação, funcional, corrida, beach tennis, muay thai, jiu-jitsu, capoeira e natação pela câmera do celular, com inteligência artificial.">
     <meta name="theme-color" content="#0b0d12">
     <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js" crossorigin>
     <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="./assets/css/app.css?v=2">
-    <script type="module" src="./assets/js/app.js?v=2"></script>
+    <link rel="stylesheet" href="./assets/css/app.css?v=3">
+    <script type="module" src="./assets/js/app.js?v=3"></script>
 </head>
 <body>
 
@@ -195,34 +195,58 @@
         </div>
     </header>
 
-    <main class="conteudo" id="view-postura">
+    <!-- Escolha do esporte (tela principal depois do login) -->
+    <main class="conteudo" id="view-esportes">
+        <section class="esportes-topo">
+            <h1>Qual é o seu esporte hoje?</h1>
+            <p class="muted">O Vandinho corrige a sua técnica pela câmera, ao vivo ou num vídeo gravado de até 30 segundos.</p>
+        </section>
+        <div class="esportes-grade" id="esportes-grade"></div>
+        <section class="bloco" id="meus-videos-bloco">
+            <h2><i class="fa-solid fa-film"></i> Meus vídeos <small class="muted">(ficam 30 dias)</small></h2>
+            <ul class="meus-videos" id="meus-videos"></ul>
+        </section>
+    </main>
+
+    <!-- Treino do esporte: movimento, modo (ao vivo ou gravado), câmera e resultado -->
+    <main class="conteudo" id="view-postura" hidden>
         <section class="bloco po-escolha">
-            <h2 class="po-titulo"><img src="./assets/img/vandinho.svg" alt="" width="36" height="36"> <span>Qual exercício você vai fazer?</span></h2>
-            <p class="po-intro muted">Escolha um da lista ou digite qualquer outro. Apoie o celular, faça a série e o Vandinho corrige na hora, na tela e por voz.</p>
-            <div class="po-exercicios" id="po-exercicios" role="group" aria-label="Exercício"></div>
+            <div class="po-esporte">
+                <button type="button" class="btn btn-secundario po-voltar" id="po-voltar" aria-label="Escolher outro esporte"><i class="fa-solid fa-arrow-left"></i></button>
+                <span class="po-esporte-ico"><i class="fa-solid" id="po-esporte-ico"></i></span>
+                <h2 id="po-esporte-nome">Esporte</h2>
+            </div>
+            <p class="po-aviso-esporte" id="po-aviso-esporte" hidden></p>
+            <p class="po-intro muted">Escolha o movimento ou digite outro.</p>
+            <div class="po-exercicios" id="po-exercicios" role="group" aria-label="Movimento"></div>
             <form class="po-outro" id="po-outro">
-                <input type="text" id="po-outro-nome" list="po-sugestoes-ex" maxlength="80" placeholder="Outro exercício (ex.: supino reto, leg press)" aria-label="Outro exercício" autocomplete="off">
-                <button type="submit" class="btn btn-secundario" aria-label="Usar este exercício"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
-                <datalist id="po-sugestoes-ex">
-                    <option value="Supino reto"><option value="Supino inclinado"><option value="Leg press 45"><option value="Cadeira extensora">
-                    <option value="Mesa flexora"><option value="Remada curvada"><option value="Remada baixa"><option value="Puxada frontal">
-                    <option value="Desenvolvimento com halteres"><option value="Elevação lateral"><option value="Tríceps testa"><option value="Tríceps na polia">
-                    <option value="Levantamento terra"><option value="Stiff"><option value="Afundo"><option value="Agachamento búlgaro">
-                    <option value="Elevação pélvica"><option value="Panturrilha em pé"><option value="Abdominal supra"><option value="Burpee">
-                </datalist>
+                <input type="text" id="po-outro-nome" maxlength="80" placeholder="Outro movimento deste esporte" aria-label="Outro movimento" autocomplete="off">
+                <button type="submit" class="btn btn-secundario" aria-label="Usar este movimento"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
             </form>
             <div class="po-escolhido" id="po-escolhido" hidden>
-                <small>Exercício</small>
+                <small>Movimento</small>
                 <strong id="po-escolhido-nome"></strong>
                 <p id="po-escolhido-modo"></p>
-                <button type="button" id="po-escolhido-sair" aria-label="Escolher outro exercício"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" id="po-escolhido-sair" aria-label="Escolher outro movimento"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="po-modos" role="tablist" aria-label="Como analisar">
+                <button type="button" role="tab" class="po-modo" data-modo="aovivo" aria-selected="true"><i class="fa-solid fa-video"></i> Ao vivo</button>
+                <button type="button" role="tab" class="po-modo" data-modo="gravado" aria-selected="false"><i class="fa-solid fa-film"></i> Vídeo gravado</button>
             </div>
             <p class="po-dica"><i class="fa-solid fa-mobile-screen"></i> <span id="po-dica"></span></p>
-            <div class="po-botoes">
+            <div class="po-botoes" id="po-botoes-aovivo">
                 <button type="button" class="btn btn-primario" id="po-iniciar"><i class="fa-solid fa-play"></i> Começar</button>
                 <button type="button" class="btn btn-secundario" id="po-camera" title="Trocar câmera"><i class="fa-solid fa-camera-rotate"></i> Câmera</button>
-                <button type="button" class="btn btn-secundario" id="po-voz" aria-pressed="true"></button>
+                <button type="button" class="btn btn-secundario po-voz" id="po-voz" aria-pressed="true"></button>
             </div>
+            <div class="po-botoes" id="po-botoes-gravado" hidden>
+                <label class="btn btn-primario" for="po-arquivo-camera"><i class="fa-solid fa-circle-dot"></i> Gravar vídeo</label>
+                <label class="btn btn-secundario" for="po-arquivo-galeria"><i class="fa-solid fa-photo-film"></i> Da galeria</label>
+                <input type="file" id="po-arquivo-camera" accept="video/*" capture="environment" hidden>
+                <input type="file" id="po-arquivo-galeria" accept="video/*" hidden>
+                <p class="po-limite muted"><i class="fa-solid fa-stopwatch"></i> Até 30 segundos. O vídeo fica salvo em 480p por 30 dias.</p>
+            </div>
+            <div class="po-progresso" id="po-progresso" hidden><span id="po-progresso-barra"></span></div>
             <p class="po-status" id="po-status" role="status" hidden></p>
         </section>
 
@@ -231,6 +255,7 @@
             <canvas id="po-canvas"></canvas>
             <div class="po-contador"><strong id="po-reps">0</strong><small id="po-reps-rotulo">repetições</small><em id="po-extra"></em></div>
             <div class="po-contagem" id="po-contagem" hidden></div>
+            <span class="po-gravando" id="po-gravando" hidden><i class="fa-solid fa-circle"></i> REC <span id="po-gravando-seg">0</span>s</span>
             <p class="po-msg" id="po-msg" aria-live="polite" hidden></p>
         </div>
 
@@ -242,11 +267,26 @@
                 <img src="./assets/img/vandinho.svg" alt="" width="44" height="44">
                 <div><strong>Vandinho diz:</strong><p id="po-ia-txt"></p></div>
             </div>
+            <div class="po-arquivos" id="po-arquivos" hidden>
+                <button type="button" class="btn btn-secundario" id="po-ver-video"><i class="fa-solid fa-circle-play"></i> Ver vídeo com correções</button>
+                <a class="btn btn-secundario" id="po-baixar-pdf" download><i class="fa-solid fa-file-pdf"></i> Baixar PDF</a>
+                <button type="button" class="btn btn-secundario" id="po-ouvir"><i class="fa-solid fa-volume-high"></i> Ouvir o Vandinho</button>
+                <p class="po-salvo muted" id="po-salvo"></p>
+            </div>
         </section>
 
         <button type="button" class="btn btn-secundario po-conversar" id="po-conversar"><i class="fa-solid fa-comments"></i> Conversar com o Vandinho</button>
-        <p class="po-aviso"><i class="fa-solid fa-shield-halved"></i> <span>O vídeo fica só no seu celular: para a IA vão apenas os números da série (ângulos, repetições e erros). O Vandinho é uma IA e não substitui um profissional. Sentiu dor? Pare o exercício.</span></p>
+        <p class="po-aviso"><i class="fa-solid fa-shield-halved"></i> <span>A análise acontece no seu celular. Para a IA vão apenas os números do movimento (ângulos, repetições e erros). O vídeo com as correções fica salvo por 30 dias e só abre com o link. O Vandinho é uma IA e não substitui um profissional. Sentiu dor? Pare.</span></p>
     </main>
+
+    <!-- Player do vídeo com correções -->
+    <div class="player" id="player" hidden>
+        <div class="player-caixa">
+            <button type="button" class="player-fechar" id="player-fechar" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+            <video id="player-video" controls playsinline></video>
+            <p class="muted" id="player-legenda"></p>
+        </div>
+    </div>
 </div>
 
 <div class="aviso-flutuante" id="aviso" role="status" hidden></div>

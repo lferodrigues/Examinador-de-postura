@@ -15,7 +15,7 @@ if (criado) {
         return cadeia;
     }`);
 }
-after(() => { if (criado) rmSync(new URL("../node_modules/", import.meta.url), { recursive: true, force: true }); });
+after(() => { if (criado) rmSync(pasta, { recursive: true, force: true }); });
 
 globalThis.fetch = async (url, op) => ({ ok: JSON.parse(op.body).idToken === "ok", json: async () => ({ users: [{ localId: "u1" }] }) });
 const { default: handler } = await import("../api/foto.js");

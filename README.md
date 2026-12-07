@@ -1,92 +1,129 @@
 # Examinador de postura · Vandinho, o seu personal
 
-App web que usa a **câmera do celular** para corrigir a execução dos exercícios **em tempo real**, com o **Vandinho**, um personal virtual com inteligência artificial.
+App web que usa a **câmera do celular** para corrigir a execução dos movimentos, com o **Vandinho**, um personal virtual com inteligência artificial.
 
-- O aluno escolhe um exercício da lista **ou digita qualquer outro** (supino, leg press, remada…), apoia o celular e faz a série.
-- O app desenha o esqueleto sobre o vídeo (verde = certo, vermelho = onde está o erro), **conta as repetições** e **corrige na hora**, na tela e **por voz**.
-- No fim da série, o Vandinho comenta o resultado e responde às dúvidas no chat.
-- **O vídeo nunca sai do celular.** Para a IA vão só os números da série (ângulos, repetições e erros).
-- Login com **e-mail e senha**, **Google** e **Apple**, com cadastro, confirmação de e-mail e recuperação de senha (Firebase Authentication).
-- **Perfil no banco** (Firestore): nome, e-mail, WhatsApp, data de nascimento e **foto de perfil em WebP**. Quem entra pelo Google ou pela Apple completa o perfil no primeiro acesso (a foto da conta já vem preenchida, quando o provedor libera). Dá para editar em **Meu perfil**.
+- Ao entrar, a pessoa escolhe o **esporte**: Musculação, Funcional, Corrida, Beach tennis, Muay thai, Jiu-jitsu, Capoeira ou Natação. Depois escolhe um movimento da lista **ou digita outro** daquele esporte.
+- Dois modos:
+  - **Ao vivo:** apoia o celular e faz a série. O app desenha o esqueleto (verde = certo, vermelho = erro), conta as repetições e corrige **na hora**, na tela e **por voz**. A série é gravada (até 30 s).
+  - **Vídeo gravado:** grava pela câmera do celular ou escolhe da galeria um vídeo de **até 30 segundos**. O app analisa o vídeo do mesmo jeito.
+- No fim, nos dois modos, o Vandinho explica **como corrigir, em texto e por voz**, e o app gera:
+  - o **vídeo com as correções desenhadas**, em **480p**, que fica salvo na plataforma por **30 dias**;
+  - um **PDF explicativo** com os números, os pontos de atenção, o comentário do Vandinho e **prints do vídeo** nos momentos dos erros.
+- O Vandinho tem uma **base de conhecimento de cada esporte** (técnica, erros comuns e regras atuais de competição) e responde dúvidas no chat.
+- Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento e **foto em WebP**.
 
 ## Como funciona
 
 | Parte | Onde roda | Arquivo |
 |---|---|---|
 | Login, cadastro, recuperação de senha e confirmação de e-mail | Navegador + Firebase Authentication | `assets/js/app.js`, `assets/js/firebase.js` |
+| Escolha do esporte e base de conhecimento | Navegador e função da IA | `assets/js/esportes.js` |
 | Detecção do corpo (33 pontos, ~30 vezes por segundo) | No celular, com **MediaPipe Pose** | `assets/js/postura.js` |
-| Ângulos, contagem de repetições, amplitude e erros | No celular | `assets/js/postura-regras.js` |
-| Chat do Vandinho | Navegador → função da Vercel → IA | `assets/js/vandinho.js` → `api/vandinho.js` |
-| Perfil do usuário | Navegador → Firestore (`usuarios/{uid}`) | `assets/js/perfil.js`, `assets/js/perfil-util.js`, `firestore.rules` |
-| Foto em WebP | No navegador; no Safari (iPhone/Mac), que não gera WebP, a função converte | `assets/js/perfil.js` → `api/foto.js` |
+| Ângulos, repetições, amplitude, passos por minuto e erros | No celular | `assets/js/postura-regras.js` |
+| Vídeo 480p com as correções desenhadas | No celular (canvas + MediaRecorder) | `assets/js/postura.js` |
+| PDF com prints | No celular, sem biblioteca externa | `assets/js/relatorio.js`, `assets/js/pdf.js` |
+| Guardar vídeo e PDF por 30 dias | Função da Vercel → **Vercel Blob** | `api/video.js`, `api/limpeza.js` |
+| Chat do Vandinho e regra de um movimento novo | Navegador → função da Vercel → IA | `assets/js/vandinho.js` → `api/vandinho.js` |
+| Perfil, último esporte e lista de vídeos | Navegador → Realtime Database (`usuarios/{uid}`) | `assets/js/perfil.js`, `database.rules.json` |
+| Foto em WebP | No navegador; no Safari, que não gera WebP, a função converte | `assets/js/perfil.js` → `api/foto.js` |
 
-### Exercícios
+### Esportes e movimentos
 
-- **Com regras próprias:** agachamento (de lado e de frente), flexão de braço, rosca direta, prancha e postura em pé.
-- **Qualquer outro exercício digitado:** o Vandinho monta com a IA a **correção específica** daquele exercício: qual ângulo se move, de quanto a quanto, e até 4 erros para vigiar, com as frases de correção. O servidor confere a resposta da IA (só aceita medidas que o app sabe medir). A regra fica guardada no aparelho, então cada exercício só gasta IA na primeira vez.
-- **Se a IA não conseguir:** modo livre. O app acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo.
+| Esporte | Movimentos prontos (dá para digitar outros) |
+|---|---|
+| Musculação | agachamento livre e de frente, supino reto, levantamento terra, remada curvada, desenvolvimento, elevação lateral, afundo, stiff, rosca direta, flexão, prancha, postura em pé |
+| Funcional | burpee, agachamento com salto, afundo alternado, kettlebell swing, mountain climber, polichinelo, thruster, wall ball, flexão, prancha |
+| Corrida | passada e cadência (conta **passos por minuto**), skipping alto, anfersen, dribling, postura de corrida |
+| Beach tennis | forehand, backhand, saque, smash, voleio, bandeja, base e split step |
+| Muay thai | guarda e base, jab, direto, gancho, upper, chute circular, teep, joelhada, cotovelada |
+| Jiu-jitsu | fuga de quadril, ponte (upa), levantada técnica, sprawl, rolamento para trás, entrada de baiana, postura na guarda |
+| Capoeira | ginga, meia-lua de frente, armada, queixada, martelo, au, negativa, esquiva, cocorinha |
+| Natação | braçada do crawl e de costas (fora da água), streamline, pernada, rotação e respiração, saída |
+
+- **Movimentos com regra pronta** (agachamento, flexão, rosca, prancha, postura e a passada da corrida): a correção começa na hora.
+- **Os outros e qualquer movimento digitado:** a IA monta a **correção específica** daquele movimento, dentro do esporte (qual articulação se move, de quanto a quanto, e até 4 erros para vigiar). Golpes, chutes e braçadas contam como repetições. O servidor confere a resposta da IA, e a regra fica guardada no aparelho, então cada movimento só gasta IA na primeira vez.
+- **Se a IA não conseguir:** modo livre (acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo).
+- **Natação:** a câmera não enxerga bem o corpo dentro d'água. O app avisa e sugere filmar de fora da piscina ou treinar o gesto fora da água.
+
+### Base de conhecimento
+
+Fica em `assets/js/esportes.js` (`conhecimento` de cada esporte e a data `ATUALIZADO_EM`). Ela vai junto no pedido à IA, e o Vandinho cita a data quando fala de regra de competição. Inclui, por exemplo:
+
+- **Corrida:** cadência por intensidade (não existe um número único, como os 180 passos/min).
+- **Beach tennis (ITF):** sem vantagem, sem segundo saque, match tie-break de 10 pontos.
+- **Jiu-jitsu (IBJJF):** as mudanças que valem a partir de 1º/1/2027 (guarda fechada pulando, chave de pé reta por faixa e idade, puxada dupla de guarda).
+- **Muay thai (IFMA):** como os golpes pontuam.
+
+Para atualizar, edite o texto e a data em `assets/js/esportes.js`.
+
+### Vídeos e relatórios
+
+- O vídeo salvo é o **vídeo já com o esqueleto e as correções desenhados**, em 480p (~900 kbps, 30 s dão ~3,5 MB). Fica no **Vercel Blob** com prazo de **30 dias**; depois disso, uma rotina diária (`/api/limpeza`) apaga o que passou do prazo.
+- O PDF fica salvo junto e também pode ser baixado na hora.
+- Em **Meus vídeos** (tela dos esportes), a pessoa assiste, baixa o PDF ou apaga antes do prazo.
+- O link de cada arquivo é longo e aleatório: só quem tem o link abre.
 
 ### Desempenho
 
-O detector roda no processador do celular. Para a câmera não travar, ele roda no máximo ~30 vezes por segundo e nunca ocupa mais que ~70% do tempo. É "aquecido" ao abrir a página, para a primeira série já começar rápida. A câmera é pedida em 480 × 360 (o detector reduz para 256 px de qualquer forma).
+O detector roda no processador do celular. Para a câmera não travar, ele roda no máximo ~30 vezes por segundo e nunca ocupa mais que ~70% do tempo, e é "aquecido" ao abrir a página. A câmera é pedida em 640 × 480.
 
 ## Estrutura
 
 ```
-index.html                 telas: login, cadastro, recuperar senha, confirmar e-mail e o app
-assets/css/app.css         estilos
-assets/img/vandinho.svg    avatar do Vandinho (também é o ícone da aba)
-assets/js/app.js           entrada: telas de login e início do app
-assets/js/firebase.js      configuração do Firebase, Authentication (e-mail, Google, Apple), Analytics e mensagens de erro em português
-assets/js/perfil.js        perfil no Firestore e foto de perfil em WebP 256 × 256
-assets/js/perfil-util.js   validação do WhatsApp e da data de nascimento (sem Firebase: dá para testar no Node)
-assets/js/postura.js       câmera, MediaPipe, contagem regressiva, voz e resultado da série
-assets/js/postura-regras.js regras dos exercícios (sem câmera: dá para testar no Node)
-assets/js/vandinho.js      chat (botão flutuante) e busca da regra de um exercício
-api/vandinho.js            POST /api/vandinho  chat e regra de exercício (confere o login)
-api/foto.js                POST /api/foto      converte a foto para WebP (usa o pacote sharp; só para o Safari)
-firestore.rules            regras do banco: cada pessoa só lê e grava o próprio perfil
-testes/                    testes automáticos (node --test)
+index.html                  telas: login, cadastro, recuperar senha, confirmar e-mail, esportes, análise e player
+assets/css/app.css          estilos
+assets/img/vandinho.svg     avatar do Vandinho (também é o ícone da aba)
+assets/js/app.js            entrada: login, perfil e tela dos esportes
+assets/js/esportes.js       os 8 esportes: movimentos, dicas de câmera e base de conhecimento
+assets/js/firebase.js       configuração do Firebase, Authentication, Analytics e mensagens de erro
+assets/js/perfil.js         perfil, esporte e lista de vídeos no Realtime Database; foto em WebP
+assets/js/perfil-util.js    validação do WhatsApp e da data de nascimento
+assets/js/postura.js        câmera, vídeo gravado, MediaPipe, gravação 480p, voz, resultado e "Meus vídeos"
+assets/js/postura-regras.js regras dos movimentos (sem câmera: dá para testar no Node)
+assets/js/pdf.js            gerador de PDF mínimo (texto e imagens JPEG)
+assets/js/relatorio.js      monta o relatório da análise em PDF
+assets/js/vandinho.js       chat (botão flutuante) e busca da regra de um movimento
+api/_auth.js                confere o login do Firebase (usado pelas funções)
+api/vandinho.js             POST /api/vandinho  chat e regra de movimento
+api/video.js                POST/DELETE /api/video  guarda e apaga vídeo e PDF no Vercel Blob (30 dias)
+api/limpeza.js              GET /api/limpeza  rotina diária que apaga o que passou de 30 dias
+api/foto.js                 POST /api/foto  converte a foto para WebP (só para o Safari)
+database.rules.json         regras do Realtime Database
+testes/                     testes automáticos (node --test)
 ```
 
-Sem etapa de build: é HTML, CSS e JavaScript puro (a Vercel só instala o `sharp` para `api/foto.js`). As bibliotecas vêm de CDN (Firebase 13.4.0, MediaPipe tasks-vision 0.10.14, Font Awesome).
+Sem etapa de build: HTML, CSS e JavaScript puro. A Vercel só instala `@vercel/blob` e `sharp` para as funções. As bibliotecas do navegador vêm de CDN (Firebase 13.4.0, MediaPipe tasks-vision 0.10.14, Font Awesome).
 
 ## Configuração
 
 ### 1. Firebase (login)
 
-O app usa o projeto **vandinho-personal-trainner-ia**. A configuração dele já está em `assets/js/firebase.js`. Ela é pública: o Firebase foi feito para ela ficar no navegador, e a proteção vem dos domínios autorizados. No [console do Firebase](https://console.firebase.google.com/project/vandinho-personal-trainner-ia):
+O app usa o projeto **vandinho-personal-trainner-ia**. A configuração já está em `assets/js/firebase.js` (ela é pública: a proteção vem dos domínios autorizados e das regras do banco). No [console do Firebase](https://console.firebase.google.com/project/vandinho-personal-trainner-ia):
 
 1. **Authentication → Sign-in method**, ative:
    - **E-mail/senha**.
    - **Google**: só ativar e escolher o e-mail de suporte.
    - **Apple**: exige conta paga no [Apple Developer](https://developer.apple.com). Lá, crie um **Services ID** com "Sign in with Apple", cadastre o domínio `vandinho-personal-trainner-ia.firebaseapp.com` e a URL de retorno `https://vandinho-personal-trainner-ia.firebaseapp.com/__/auth/handler`, e crie uma **chave** para Sign in with Apple. Depois cole no Firebase o Services ID, o Team ID, o Key ID e a chave privada.
-2. **Authentication → Configurações → Domínios autorizados**: adicione o domínio da Vercel (ex.: `examinador-de-postura.vercel.app`) e o seu domínio próprio, se tiver.
-3. Opcional: em **Authentication → Modelos**, mude o idioma dos e-mails (confirmação e nova senha) para português e personalize o remetente.
+2. **Authentication → Configurações → Domínios autorizados**: adicione o domínio da Vercel e o seu domínio próprio, se tiver.
+3. Opcional: em **Authentication → Modelos**, mude o idioma dos e-mails para português.
 
-Quem se cadastra com e-mail e senha precisa **confirmar o e-mail** pelo link antes de usar o app. Quem entra com Google ou Apple já entra direto.
+### 2. Banco de dados (Realtime Database)
 
-Para usar outro projeto Firebase, troque `FIREBASE_CONFIG` em `assets/js/firebase.js` e a variável `FIREBASE_API_KEY` na Vercel.
+1. No console, **Realtime Database → Criar banco de dados** (modo bloqueado).
+2. Copie a URL que aparece no topo da aba **Dados** e confira com `databaseURL` em `assets/js/firebase.js`. O padrão é `https://vandinho-personal-trainner-ia-default-rtdb.firebaseio.com`; se o banco foi criado fora dos EUA, a URL termina em `.firebasedatabase.app` e precisa ser trocada.
+3. Em **Regras**, apague o que estiver lá, cole o conteúdo de [`database.rules.json`](database.rules.json) e clique em **Publicar**.
 
-### 2. Banco de dados (Firestore)
+Estrutura:
 
-1. No console, **Firestore Database → Criar banco de dados**, no modo **produção**, local **southamerica-east1 (São Paulo)**.
-2. Em **Regras**, apague o que estiver lá, cole o conteúdo de [`firestore.rules`](firestore.rules) e clique em **Publicar**.
+```
+usuarios/{uid}/
+  perfil/   nome, email, whatsapp (+55…), nascimento (AAAA-MM-DD), foto (WebP em base64), provedor, criadoEm, atualizadoEm
+  esporte   último esporte escolhido (ex.: "muay-thai")
+  videos/{id}/  url, pdf, esporte, movimento, modo ("gravado" ou "aovivo"), duracaoSeg, repeticoes, analise, criadoEm, expiraEm
+```
 
-Cada pessoa vira um documento `usuarios/{uid}`:
-
-| Campo | Exemplo | Regra no banco |
-|---|---|---|
-| `nome` | `"Ana Souza"` | 2 a 60 caracteres |
-| `email` | `"ana@gmail.com"` | tem que ser o e-mail da própria conta |
-| `whatsapp` | `"+5532999998888"` | +55, DDD e 8 ou 9 dígitos |
-| `nascimento` | `"1998-05-20"` | AAAA-MM-DD, de 1900 em diante |
-| `foto` | `"data:image/webp;base64,UklGR..."` ou `null` | só WebP, até ~150 KB |
-| `provedor` | `"password"`, `"google.com"` ou `"apple.com"` | |
-| `criadoEm`, `atualizadoEm` | data e hora do servidor | `criadoEm` não muda depois |
-
-- **A foto fica dentro do próprio documento**, já reduzida para 256 × 256 em WebP (de 15 a 40 KB). Assim não precisa do Firebase Storage, que hoje exige o plano pago.
-- **Só o dono lê e grava o próprio perfil.** Para ver todos os cadastros, use o console do Firebase (Firestore Database → `usuarios`).
+- **Só o dono lê e grava os próprios dados.** O banco recusa campos fora da lista, WhatsApp e data em formato errado, foto que não seja WebP, e-mail diferente do da conta e link de vídeo que não seja da pasta da própria pessoa no Vercel Blob.
+- A foto (256 × 256, de 15 a 40 KB) fica dentro do perfil, então não precisa do Firebase Storage.
 
 ### 3. IA (GroqCloud)
 
@@ -96,26 +133,31 @@ Crie uma chave em [console.groq.com](https://console.groq.com) → API Keys. Qua
 
 ### 4. Vercel
 
-Importe este repositório em [vercel.com/new](https://vercel.com/new) (Framework: **Other**, sem build) e cadastre em **Settings → Environment Variables**:
+1. Importe este repositório em [vercel.com/new](https://vercel.com/new) (Framework: **Other**, sem build).
+2. **Storage → Create → Blob**, acesso **Public**, e conecte ao projeto. Isso cria a variável `BLOB_READ_WRITE_TOKEN` sozinho.
+3. Em **Settings → Environment Variables**:
 
 | Variável | Valor | Obrigatória |
 |---|---|---|
 | `IA_URL` | `https://api.groq.com/openai/v1` | sim |
 | `IA_CHAVE` | sua chave da Groq (`gsk_…`) | sim |
 | `IA_MODELO` | `openai/gpt-oss-20b` | sim |
+| `BLOB_READ_WRITE_TOKEN` | criada ao conectar o Blob (passo 2) | sim, para salvar vídeos |
+| `CRON_SECRET` | uma senha longa qualquer: protege a rotina `/api/limpeza` | recomendada |
 | `IA_RACIOCINIO` | `low` (padrão), `medium` ou `high` (só nos gpt-oss) | não |
 | `IA_LIMITE_DIA` | perguntas por pessoa por dia (padrão 60) | não |
-| `EMAILS_PERMITIDOS` | limita quem usa a IA. Ex.: `ana@gmail.com, @minhaacademia.com.br` | não |
-| `FIREBASE_API_KEY` | só se mudar de projeto Firebase (padrão: a chave do projeto do Vandinho) | não |
+| `VIDEOS_LIMITE_DIA` | envios de vídeo/PDF por pessoa por dia (padrão 40) | não |
+| `EMAILS_PERMITIDOS` | limita quem usa a IA e salva vídeos. Ex.: `ana@gmail.com, @minhaacademia.com.br` | não |
+| `FIREBASE_API_KEY` | só se mudar de projeto Firebase | não |
 
-Depois de salvar as variáveis, faça um **Redeploy**.
+4. Faça um **Redeploy**.
 
-A `IA_CHAVE` é secreta: fica só na Vercel, nunca no código.
+A rotina de limpeza roda todo dia às 6h17 (UTC), configurada em `vercel.json`. A `IA_CHAVE` e o `BLOB_READ_WRITE_TOKEN` são secretos: ficam só na Vercel, nunca no código.
 
 ## Testar
 
 ```bash
-npm test                 # regras dos exercícios, perfil e as funções (Firebase, IA e sharp simulados, sem internet)
+npm test                 # regras, esportes, PDF, perfil e as funções (Firebase, IA e Blob simulados, sem internet)
 npx vercel dev           # roda o site e as funções em http://localhost:3000 (com as variáveis da Vercel)
 ```
 
@@ -123,10 +165,9 @@ Para testar no celular, use o endereço da Vercel (a câmera só funciona em **H
 
 ## Segurança e privacidade
 
-- **Vídeo:** a imagem da câmera é processada só no aparelho.
-- **Firebase Analytics:** está ligado e conta visitas e uso. Pela LGPD, mencione isso na política de privacidade do app.
-- **Dados pessoais** (WhatsApp, data de nascimento, foto): ficam no Firestore e só o dono acessa pelo app. Pela LGPD, a política de privacidade deve dizer para que servem, por quanto tempo ficam guardados e como a pessoa pede para apagar. Para menores de 18 anos, a lei pede o consentimento de um responsável.
-- **Para a IA vai:** o nome do exercício, os números da série e as mensagens do chat.
-- **Conversa:** fica só na aba aberta (`sessionStorage`) e é apagada ao sair da conta.
-- **Chamadas à IA:** a função confere o token de login no Firebase em toda chamada, recusa e-mail não confirmado e aplica o limite diário. Esse limite fica na memória da função, então é um freio contra abuso, não uma conta exata. Para controle rígido, use `EMAILS_PERMITIDOS` ou os limites do painel da Groq.
-- **Aviso no cadastro:** o Vandinho é uma IA e **não substitui** um profissional de educação física ou de saúde. O app orienta parar o exercício em caso de dor.
+- **Análise:** a detecção do corpo acontece no aparelho. Para a IA vão só o esporte, o nome do movimento, os números da série e as mensagens do chat.
+- **Vídeo salvo:** o vídeo com as correções e o PDF ficam no Vercel Blob por 30 dias, com link aleatório (quem tem o link consegue abrir). A pessoa pode apagar antes em **Meus vídeos**. Pela LGPD, a política de privacidade deve dizer isso: o que é guardado, por quanto tempo e como apagar.
+- **Dados pessoais** (WhatsApp, data de nascimento, foto): ficam no Realtime Database e só o dono acessa pelo app. Para menores de 18 anos, a lei pede o consentimento de um responsável.
+- **Firebase Analytics:** está ligado e conta visitas e uso; mencione na política de privacidade.
+- **Funções:** conferem o token de login no Firebase em toda chamada, recusam e-mail não confirmado e aplicam limites diários. Esses limites ficam na memória da função: são um freio contra abuso, não uma conta exata.
+- **Aviso:** o Vandinho é uma IA e **não substitui** um profissional de educação física, um professor do esporte ou um profissional de saúde. O app orienta parar em caso de dor.

@@ -1,51 +1,55 @@
-// Vandinho ao vivo: correção da execução pela câmera do celular.
-// O aluno escolhe um exercício do catálogo ou digita qualquer outro, aponta a câmera e recebe correções NA HORA
-// (na tela e por voz): o MediaPipe Pose roda no próprio aparelho e acha 33 pontos do corpo; postura-regras.js
-// mede os ângulos, conta as repetições e aponta os erros. Exercício digitado sem regra própria: o Vandinho monta
-// a regra com a IA (/api/vandinho, acao "regra"); se não conseguir, modo livre. O vídeo NÃO sai do celular.
-// Ao terminar a série, o resumo (só números e textos) vai para o Vandinho comentar.
-import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=1";
-import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=2";
+// Vandinho: correção da técnica pela câmera, em cada esporte.
+// - Ao vivo: câmera do celular; correções na hora (tela e voz); grava até 30 s do treino.
+// - Vídeo gravado: até 30 s (gravar agora ou escolher da galeria); o app analisa o vídeo.
+// Nos dois modos: o vídeo é regravado em 480p COM as correções desenhadas (esqueleto + mensagens), o Vandinho
+// comenta por texto e voz, sai um PDF com prints dos momentos importantes, e vídeo + PDF ficam salvos por 30 dias.
+// O MediaPipe Pose roda no próprio aparelho; para a IA vão só os números do movimento.
+import { criarSessao, EXERCICIOS, LIGACOES, P, regraDoExercicio, exercicioDaRegra } from "./postura-regras.js?v=2";
+import { ESPORTES } from "./esportes.js?v=1";
+import { definirContexto, perguntarVandinho, abrirVandinho, mostrarBotao, falarTexto, buscarRegra } from "./vandinho.js?v=3";
+import { gerarRelatorio } from "./relatorio.js?v=1";
+import { usuarioAtual } from "./firebase.js?v=3";
+import { salvarVideo, listarVideos, apagarVideoDoBanco } from "./perfil.js?v=2";
 
 // Versão fixa do MediaPipe (atualize aqui e teste antes)
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELO = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const CONTAGEM = 5;            // segundos para o aluno se posicionar
-// O detector roda no processador do celular e "segura" a tela enquanto trabalha. Para a câmera não travar,
-// ele roda no máximo ~24 vezes por segundo e nunca ocupa mais que metade do tempo: se cada detecção leva
-// 60 ms, a próxima só começa 120 ms depois (o vídeo continua fluido entre uma e outra).
+const CONTAGEM = 5;            // segundos para se posicionar (ao vivo)
+const MAX_SEG = 30;            // vídeo gravado: no máximo 30 s; ao vivo: grava os primeiros 30 s
+const ALTURA_VIDEO = 480;      // vídeo salvo em 480p
+const BITRATE = 900_000;       // ~3,4 MB em 30 s (cabe no limite de envio de 4,4 MB)
+const MAX_PRINTS = 6;
+const DIAS = 30;
+// O detector "segura" a tela enquanto trabalha: roda no máximo ~30 vezes por segundo e nunca ocupa mais que
+// ~70% do tempo (intervalo = tempo típico × FOLGA). As 3 primeiras detecções (preparo da GPU) não entram na conta.
 const INTERVALO_MIN = 1000 / 30;
-const FOLGA = 1.4;             // intervalo = tempo típico da detecção × FOLGA
-const AQUECIMENTO = 3;         // as primeiras detecções são lentas (o celular prepara a GPU): não entram na conta
+const FOLGA = 1.4;
+const AQUECIMENTO = 3;
 
 const $ = (id) => document.getElementById(id);
 
-let ctx = null;          // { aviso }
-let exId = "agachamento";
+let ctx = null;          // { aviso, nome() }
+let esporte = "musculacao";
+let modo = "aovivo";     // "aovivo" | "gravado"
+let movimento = null;    // { nome, regra?, regraFixa? } do esporte, ou { nome } digitado
+let exDef = null;        // exercício em uso (objeto de postura-regras), pronto para criarSessao
+let preparando = false;
 let sessao = null;
 let stream = null;
 let landmarker = null;
-let carregando = null;   // Promise do MediaPipe
+let carregando = null;
 let rodando = false;
 let raf = 0;
 let tempoVideo = -1;
-let proxima = 0;         // quando pode rodar a próxima detecção (performance.now)
-let mediaMs = 0;         // tempo típico de cada detecção (mediana das últimas)
-let tempos = [];         // últimas durações (ms)
-let detecoes = 0;
-let avisouLento = false;
-let camera = "user";     // "user" (frontal) | "environment" (traseira)
+let proxima = 0, mediaMs = 0, tempos = [], detecoes = 0, avisouLento = false;
+let camera = "user";
 let voz = true;
 let wakeLock = null;
 let contagemTimer = 0;
 let fala = { texto: "", quando: 0 };
-let resumo = null;       // resumo da última série
-let exOutro = null;      // exercício digitado pelo aluno: { nome }
-let exRegra = null;      // exercício montado com a regra que o Vandinho gerou (exId = "outro")
-let preparando = false;  // buscando a regra do exercício no servidor
-
-// Exercício em uso: um do catálogo ou o montado para o exercício digitado
-const exAtual = () => (exId === "outro" ? exRegra : EXERCICIOS[exId]);
+let ultimo = { pontos: null, r: null };   // última detecção (para desenhar em todos os quadros)
+let inicioMs = 0;                          // início da análise (para o tempo dos prints)
+let resultado = null;                      // { resumo, prints, videoBlob, pdfBlob, analise, ... } da última análise
 
 const lerLocal = (k, p = null) => { try { return localStorage.getItem(k) ?? p; } catch { return p; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
@@ -55,108 +59,139 @@ const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* s
 export function configurarPostura(c) {
     ctx = c;
     voz = lerLocal("vd-voz", "1") === "1";
-    exId = EXERCICIOS[lerLocal("vd-exercicio")] ? lerLocal("vd-exercicio") : "agachamento";
-    $("po-iniciar").addEventListener("click", () => (rodando || contagemTimer ? parar(true) : iniciar()));
+    modo = lerLocal("vd-modo") === "gravado" ? "gravado" : "aovivo";
+    $("po-iniciar").addEventListener("click", () => (rodando || contagemTimer ? parar(true) : iniciarAoVivo()));
     $("po-camera").addEventListener("click", trocarCamera);
     $("po-voz").addEventListener("click", () => { voz = !voz; gravarLocal("vd-voz", voz ? "1" : "0"); if (!voz) speechSynthesis?.cancel(); desenharVoz(); });
     $("po-conversar").addEventListener("click", () => abrirVandinho());
+    $("po-voltar").addEventListener("click", () => ctx.voltar());
     $("po-outro").addEventListener("submit", (e) => {
         e.preventDefault();
         const nome = $("po-outro-nome").value.trim();
-        if (nome.length < 3) return ctx.aviso("Digite o nome do exercício.");
-        escolherOutro(nome);
+        if (nome.length < 3) return ctx.aviso("Digite o nome do movimento.");
+        $("po-outro-nome").value = "";
+        $("po-outro-nome").blur();
+        escolherMovimento({ nome }, true);
     });
-    $("po-escolhido-sair").addEventListener("click", () => escolher(EXERCICIOS[lerLocal("vd-exercicio")] ? lerLocal("vd-exercicio") : "agachamento"));
+    $("po-escolhido-sair").addEventListener("click", () => escolherMovimento(ESPORTES[esporte].movimentos[0]));
+    document.querySelectorAll(".po-modo").forEach((b) => b.addEventListener("click", () => trocarModo(b.dataset.modo)));
+    ["po-arquivo-camera", "po-arquivo-galeria"].forEach((id) => $(id).addEventListener("change", (e) => {
+        const arq = e.target.files[0];
+        e.target.value = "";
+        if (arq) analisarArquivo(arq);
+    }));
+    $("po-ver-video").addEventListener("click", () => resultado?.videoUrl && abrirPlayer(resultado.videoUrl, resultado.titulo));
+    $("po-ouvir").addEventListener("click", () => resultado?.analise && falarTexto(resultado.analise));
+    $("player-fechar").addEventListener("click", fecharPlayer);
+    $("player").addEventListener("click", (e) => { if (e.target.id === "player") fecharPlayer(); });
+    $("meus-videos").addEventListener("click", cliqueMeusVideos);
     document.addEventListener("visibilitychange", () => { if (document.hidden && (rodando || contagemTimer)) parar(false); });
     desenharVoz();
-    desenharExercicios();
-    desenharEscolhido();
-    definirContexto({ exercicio: { nome: EXERCICIOS[exId].nome } });
-    if (!navigator.mediaDevices?.getUserMedia) {
-        estado("Este navegador não libera a câmera. Abra pelo Chrome (Android) ou Safari (iPhone).", "alerta");
-        $("po-iniciar").disabled = true;
-    }
+    desenharModo();
+    if (!navigator.mediaDevices?.getUserMedia) $("po-iniciar").disabled = true;
+}
+
+// Abre a tela de um esporte
+export function abrirEsporte(id) {
+    if (!ESPORTES[id]) return;
+    if (rodando || contagemTimer) parar(false);
+    esporte = id;
+    const e = ESPORTES[id];
+    $("po-esporte-nome").textContent = e.nome;
+    $("po-esporte-ico").className = "fa-solid " + e.icone;
+    $("po-aviso-esporte").hidden = !e.aviso;
+    $("po-aviso-esporte").textContent = e.aviso || "";
+    $("po-resultado").hidden = true;
+    estado("", "");
+    definirContexto({ esporte: id });
+    const ultimoMov = lerLocal("vd-mov-" + id);
+    escolherMovimento(e.movimentos.find((m) => m.nome === ultimoMov) || e.movimentos[0]);
     // Começa a baixar o MediaPipe já ao abrir a tela (fica pronto mais rápido)
     carregarMediaPipe().catch(() => { /* mostra o erro ao iniciar */ });
 }
 
-// Exercício digitado: usa a regra própria (agachamento, flexão, rosca, prancha) ou pede ao Vandinho a regra
-// de correção daquele exercício (a IA monta uma vez; fica guardada no aparelho). Sem regra: modo livre.
-async function escolherOutro(nome) {
-    if (rodando || contagemTimer) return ctx.aviso("Termine a série antes de trocar de exercício.");
-    const ex = { nome };
-    exOutro = ex;
-    exRegra = null;
-    $("po-outro-nome").value = "";
-    $("po-outro-nome").blur();
-    definirContexto({ exercicio: ex, resumo: null });
-    const id = regraDoExercicio(nome);
-    if (id !== "livre") { exId = id; desenharExercicios(); desenharEscolhido(); return; }
-    exId = "outro";
-    preparando = true;
-    $("po-iniciar").disabled = true;
-    desenharExercicios();
-    desenharEscolhido();
-    estado("O Vandinho está preparando a correção de " + nome + "...", "info");
-    try {
-        const regra = await buscarRegra(ex);
-        if (exOutro !== ex) return; // trocou de exercício enquanto esperava
-        exRegra = exercicioDaRegra(nome, regra);
-        estado("", "");
-    } catch (e) {
-        if (exOutro !== ex) return;
-        exId = "livre";
-        estado((e.message || "Não consegui preparar a correção deste exercício.") + " Vou acompanhar no modo livre (repetições, amplitude e ritmo).", "alerta");
-    } finally {
-        if (exOutro === ex) { preparando = false; $("po-iniciar").disabled = false; desenharExercicios(); desenharEscolhido(); }
-    }
-}
-
-// Saiu da tela: desliga a câmera sem mandar nada
+// Saiu da tela: desliga a câmera sem analisar
 export function pararPostura() {
     if (rodando || contagemTimer || stream) parar(false);
 }
 
-function desenharExercicios() {
+function desenharMovimentos() {
     const lista = $("po-exercicios");
-    lista.replaceChildren(...Object.entries(EXERCICIOS).map(([id, ex]) => {
+    lista.replaceChildren(...ESPORTES[esporte].movimentos.map((m) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "po-ex";
-        b.dataset.ex = id;
-        b.setAttribute("aria-pressed", String(!exOutro && id === exId));
-        const i = document.createElement("i");
-        i.className = "fa-solid " + ex.icone;
-        b.append(i, " " + ex.nome);
-        b.addEventListener("click", () => escolher(id));
+        b.textContent = m.nome;
+        b.setAttribute("aria-pressed", String(movimento?.nome === m.nome && !movimento?.digitado));
+        b.addEventListener("click", () => escolherMovimento(m));
         return b;
     }));
-    $("po-dica").textContent = exAtual()?.dica || "";
 }
 
-// Exercício digitado: mostra qual é e como o Vandinho vai acompanhar
-function desenharEscolhido() {
-    $("po-escolhido").hidden = !exOutro;
-    if (!exOutro) return;
-    $("po-escolhido-nome").textContent = exOutro.nome;
-    $("po-escolhido-modo").textContent = preparando ? "Preparando a correção deste exercício..."
-        : exId === "livre" ? "Modo livre: o Vandinho acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo."
-        : "Correção específica deste exercício: o Vandinho confere a amplitude e a técnica a cada repetição.";
-}
-
-function escolher(id) {
-    if (rodando || contagemTimer) return ctx.aviso("Termine a série antes de trocar de exercício.");
-    exId = id;
-    exOutro = null;
-    exRegra = null;
+// Escolhe o movimento e prepara a regra: própria, fixa do esporte, montada pela IA ou modo livre
+async function escolherMovimento(m, digitado = false) {
+    if (rodando || contagemTimer) return ctx.aviso("Termine antes de trocar de movimento.");
+    movimento = { ...m, digitado };
+    exDef = null;
     preparando = false;
-    $("po-iniciar").disabled = false;
-    estado("", "");
-    definirContexto({ exercicio: { nome: EXERCICIOS[id].nome }, resumo: null });
+    if (!digitado) gravarLocal("vd-mov-" + esporte, m.nome);
+    definirContexto({ exercicio: { nome: m.nome }, resumo: null });
+    const id = m.regra || (m.regraFixa ? null : esporte === "musculacao" || esporte === "funcional" ? regraDoExercicio(m.nome) : "livre");
+    if (m.regraFixa) exDef = exercicioDaRegra(m.nome, m.regraFixa);
+    else if (id && id !== "livre") exDef = { ...EXERCICIOS[id], nome: m.nome, chave: id };
+    desenharMovimentos();
     desenharEscolhido();
-    gravarLocal("vd-exercicio", id);
-    document.querySelectorAll("#po-exercicios .po-ex").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ex === id)));
-    $("po-dica").textContent = EXERCICIOS[id].dica;
+    if (exDef) return pronto();
+    // Sem regra própria: o Vandinho monta a correção deste movimento (uma vez; fica guardada)
+    const atual = movimento;
+    preparando = true;
+    travarBotoes(true);
+    desenharEscolhido();
+    estado("O Vandinho está preparando a correção de " + m.nome + "...", "info");
+    try {
+        const regra = await buscarRegra({ nome: m.nome }, esporte);
+        if (movimento !== atual) return;
+        exDef = exercicioDaRegra(m.nome, regra);
+        estado("", "");
+    } catch (e) {
+        if (movimento !== atual) return;
+        exDef = { ...EXERCICIOS.livre, nome: m.nome, chave: "livre" };
+        estado((e.message || "Não consegui preparar a correção deste movimento.") + " Vou acompanhar no modo livre (repetições, amplitude e ritmo).", "alerta");
+    } finally {
+        if (movimento === atual) { preparando = false; travarBotoes(false); desenharEscolhido(); pronto(); }
+    }
+}
+
+function pronto() {
+    $("po-dica").textContent = exDef?.dica || ESPORTES[esporte].camera;
+}
+
+function travarBotoes(sim) {
+    $("po-iniciar").disabled = sim || !navigator.mediaDevices?.getUserMedia;
+    document.querySelectorAll("#po-botoes-gravado label").forEach((l) => l.classList.toggle("desativado", sim));
+}
+
+function desenharEscolhido() {
+    const digitado = !!movimento?.digitado;
+    $("po-escolhido").hidden = !digitado;
+    if (!digitado) return;
+    $("po-escolhido-nome").textContent = movimento.nome;
+    $("po-escolhido-modo").textContent = preparando ? "Preparando a correção deste movimento..."
+        : exDef?.tipo === "livre" ? "Modo livre: o Vandinho acha a articulação que mais se move, conta as repetições e confere amplitude e ritmo."
+        : "Correção específica deste movimento.";
+}
+
+function trocarModo(m) {
+    if (rodando || contagemTimer) return ctx.aviso("Termine antes de trocar.");
+    modo = m === "gravado" ? "gravado" : "aovivo";
+    gravarLocal("vd-modo", modo);
+    desenharModo();
+}
+
+function desenharModo() {
+    document.querySelectorAll(".po-modo").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.modo === modo)));
+    $("po-botoes-aovivo").hidden = modo !== "aovivo";
+    $("po-botoes-gravado").hidden = modo !== "gravado";
 }
 
 function desenharVoz() {
@@ -164,7 +199,7 @@ function desenharVoz() {
     $("po-voz").setAttribute("aria-pressed", String(voz));
 }
 
-/* =================== Câmera e MediaPipe =================== */
+/* =================== MediaPipe =================== */
 
 function carregarMediaPipe() {
     if (landmarker) return Promise.resolve(landmarker);
@@ -188,8 +223,7 @@ function carregarMediaPipe() {
     return carregando;
 }
 
-// Roda o detector uma vez numa imagem vazia logo ao carregar: o preparo lento (montar a GPU) acontece
-// antes da série, e o reconhecimento já começa rápido
+// Roda o detector uma vez numa imagem vazia: o preparo lento acontece antes da série
 function aquecer(lm) {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
@@ -197,15 +231,18 @@ function aquecer(lm) {
     lm.detectForVideo(c, performance.now());
 }
 
+/* =================== Câmera =================== */
+
 async function ligarCamera() {
     desligarCamera();
     stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        // 480 × 360 basta (o detector reduz a imagem para 256 px): menos trabalho para o celular
-        video: { facingMode: camera, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30, max: 30 } }
+        video: { facingMode: camera, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }
     });
     const v = $("po-video");
+    v.removeAttribute("src");
     v.srcObject = stream;
+    v.loop = false;
     await v.play();
     $("po-palco").classList.toggle("espelho", camera === "user");
     $("po-palco").hidden = false;
@@ -215,7 +252,7 @@ function desligarCamera() {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     const v = $("po-video");
-    if (v) v.srcObject = null;
+    if (v) { v.pause(); v.srcObject = null; }
 }
 
 async function trocarCamera() {
@@ -240,44 +277,141 @@ async function manterTelaAcesa(ligar) {
     } catch { wakeLock = null; }
 }
 
-/* =================== Série =================== */
+/* =================== Vídeo com as correções (480p) =================== */
+// Compõe cada quadro (vídeo + esqueleto + mensagem) num canvas 480p e grava com o MediaRecorder.
 
-async function iniciar() {
-    if (preparando || !exAtual()) return estado("Espere o Vandinho terminar de preparar a correção.", "alerta");
+const comp = { canvas: null, g: null, rec: null, partes: [], tipo: "", inicio: 0, espelho: false, timer: 0 };
+
+function formatoGravacao() {
+    const op = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    return op.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+}
+
+function prepararCompositor(vw, vh, espelho) {
+    const h = ALTURA_VIDEO;
+    let w = Math.round((h * vw) / vh / 2) * 2;
+    if (w > 854) w = 854;
+    if (!comp.canvas) comp.canvas = document.createElement("canvas");
+    comp.canvas.width = w;
+    comp.canvas.height = h;
+    comp.g = comp.canvas.getContext("2d");
+    comp.espelho = espelho;
+}
+
+function iniciarGravacao() {
+    comp.partes = [];
+    comp.tipo = formatoGravacao();
+    if (!comp.tipo || !comp.canvas.captureStream) return false;
+    try {
+        comp.rec = new MediaRecorder(comp.canvas.captureStream(30), { mimeType: comp.tipo, videoBitsPerSecond: BITRATE });
+    } catch { comp.rec = null; return false; }
+    comp.rec.ondataavailable = (e) => { if (e.data?.size) comp.partes.push(e.data); };
+    comp.rec.start(1000);
+    comp.inicio = performance.now();
+    $("po-gravando").hidden = false;
+    clearInterval(comp.timer);
+    comp.timer = setInterval(() => {
+        const s = Math.floor((performance.now() - comp.inicio) / 1000);
+        $("po-gravando-seg").textContent = Math.min(s, MAX_SEG);
+        if (s >= MAX_SEG && modo === "aovivo") pararGravacao(); // ao vivo: guarda só os primeiros 30 s
+    }, 250);
+    return true;
+}
+
+function pararGravacao() {
+    clearInterval(comp.timer);
+    $("po-gravando").hidden = true;
+    const rec = comp.rec;
+    comp.rec = null;
+    if (!rec || rec.state === "inactive") return Promise.resolve(comp.partes.length ? new Blob(comp.partes, { type: comp.tipo.split(";")[0] }) : null);
+    return new Promise((ok) => {
+        rec.onstop = () => ok(comp.partes.length ? new Blob(comp.partes, { type: comp.tipo.split(";")[0] }) : null);
+        rec.stop();
+    });
+}
+
+// Desenha o quadro atual no compositor
+function compor(v) {
+    const { canvas, g } = comp;
+    if (!g) return;
+    const w = canvas.width, h = canvas.height;
+    g.save();
+    if (comp.espelho) { g.translate(w, 0); g.scale(-1, 1); }
+    g.drawImage(v, 0, 0, w, h);
+    if (ultimo.pontos) esqueleto(g, ultimo.pontos, ultimo.r || {}, w, h);
+    g.restore();
+    // Textos (sem espelhar)
+    const r = ultimo.r || {};
+    const ex = exDef;
+    g.font = "bold 18px system-ui, sans-serif";
+    g.fillStyle = "rgba(0,0,0,.6)";
+    g.fillRect(10, 10, 150, 54);
+    g.fillStyle = "#fff";
+    g.font = "bold 30px system-ui, sans-serif";
+    g.fillText(ex?.tipo === "tempo" ? Math.floor(r.tempo?.total || 0) + " s" : String(r.reps ?? 0), 20, 46);
+    g.font = "13px system-ui, sans-serif";
+    g.fillText(ex?.tipo === "tempo" ? "no tempo" : "repetições", 80, 44);
+    if (r.mensagem) {
+        g.font = "bold 18px system-ui, sans-serif";
+        const linhas = quebrarCanvas(g, r.mensagem, w - 60).slice(0, 2);
+        const bh = 18 + linhas.length * 24;
+        g.fillStyle = r.status !== "ok" && r.status !== "pronto" ? "rgba(120, 90, 0, .85)" : r.erros?.length ? "rgba(127, 29, 29, .88)" : "rgba(0, 0, 0, .7)";
+        g.fillRect(16, h - bh - 16, w - 32, bh);
+        g.fillStyle = r.erros?.length ? "#ef4444" : r.status === "ok" ? "#22c55e" : "#facc15";
+        g.fillRect(16, h - bh - 16, 6, bh);
+        g.fillStyle = "#fff";
+        linhas.forEach((l, i) => g.fillText(l, 32, h - bh - 16 + 30 + i * 24));
+    }
+    g.font = "bold 12px system-ui, sans-serif";
+    g.fillStyle = "rgba(255,255,255,.75)";
+    g.fillText("Vandinho · o seu personal", w - 176, 26);
+}
+
+function quebrarCanvas(g, texto, largura) {
+    const linhas = [];
+    let linha = "";
+    for (const p of String(texto).split(/\s+/)) {
+        const t = linha ? linha + " " + p : p;
+        if (g.measureText(t).width > largura && linha) { linhas.push(linha); linha = p; } else linha = t;
+    }
+    if (linha) linhas.push(linha);
+    return linhas;
+}
+
+// Print (para o PDF): o quadro do compositor reduzido a 480 de largura, em JPEG
+function capturarPrint(legenda) {
+    if (!comp.canvas || !resultado || resultado.prints.length >= MAX_PRINTS) return;
+    const seg = Math.max(0, (performance.now() - inicioMs) / 1000);
+    const w = 480, h = Math.round((480 * comp.canvas.height) / comp.canvas.width);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(comp.canvas, 0, 0, w, h);
+    resultado.prints.push({ img: c.toDataURL("image/jpeg", 0.78), legenda: `${seg.toFixed(1).replace(".", ",")} s — ${legenda}`, largura: w, altura: h });
+}
+
+/* =================== Ao vivo =================== */
+
+async function iniciarAoVivo() {
+    if (preparando || !exDef) return estado("Espere o Vandinho terminar de preparar a correção.", "alerta");
     $("po-iniciar").disabled = true;
     estado("Abrindo a câmera...", "info");
+    try { await ligarCamera(); }
+    catch (e) { $("po-iniciar").disabled = false; return erroCamera(e); }
     try {
-        await ligarCamera();
-    } catch (e) {
-        $("po-iniciar").disabled = false;
-        return erroCamera(e);
-    }
-    try {
-        estado("Carregando o detector de postura (só na primeira vez demora um pouco)...", "info");
+        estado("Carregando o detector de movimento (só na primeira vez demora um pouco)...", "info");
         await carregarMediaPipe();
     } catch (e) {
         console.warn("MediaPipe:", e);
         desligarCamera();
         $("po-iniciar").disabled = false;
-        return estado("Não consegui carregar o detector de postura. Confira a internet e tente de novo.", "alerta");
+        return estado("Não consegui carregar o detector. Confira a internet e tente de novo.", "alerta");
     }
-    manterTelaAcesa(true);
-    estado("", "");
-    $("view-postura").classList.add("po-rodando");
-    mostrarBotao(false);
-    $("po-palco").scrollIntoView({ behavior: "smooth", block: "start" });
+    const v = $("po-video");
+    prepararCompositor(v.videoWidth || 640, v.videoHeight || 480, camera === "user");
+    comecarAnalise();
     $("po-iniciar").disabled = false;
-    $("po-iniciar").innerHTML = '<i class="fa-solid fa-stop"></i> Terminar série';
-    $("po-resultado").hidden = true;
-    sessao = criarSessao(exAtual());
-    rodando = true;
-    tempoVideo = -1;
-    proxima = 0;
-    detecoes = 0;
-    tempos = [];
-    mediaMs = 0;
-    quadro();
-    // Contagem para o aluno se posicionar (a câmera já mostra o esqueleto)
+    $("po-iniciar").innerHTML = '<i class="fa-solid fa-stop"></i> Terminar';
+    // Contagem para se posicionar (a câmera já mostra o esqueleto); a gravação começa junto com a análise
     let falta = CONTAGEM;
     falar("Posicione-se. Começando em " + CONTAGEM + " segundos.", true);
     contador(falta);
@@ -287,9 +421,33 @@ async function iniciar() {
         clearInterval(contagemTimer);
         contagemTimer = 0;
         contador(0);
-        sessao = criarSessao(exAtual()); // zera o que foi medido enquanto o aluno se ajeitava
-        falar(exAtual().tipo === "analise" ? "Fique parado." : "Pode começar!", true);
+        sessao = criarSessao(exDef); // zera o que foi medido enquanto se ajeitava
+        novoResultado();
+        iniciarGravacao();
+        falar(exDef.tipo === "analise" ? "Fique parado." : "Pode começar!", true);
     }, 1000);
+}
+
+function comecarAnalise() {
+    manterTelaAcesa(true);
+    estado("", "");
+    $("view-postura").classList.add("po-rodando");
+    mostrarBotao(false);
+    $("po-palco").hidden = false;
+    $("po-palco").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("po-resultado").hidden = true;
+    sessao = criarSessao(exDef);
+    novoResultado();
+    ultimo = { pontos: null, r: null };
+    rodando = true;
+    tempoVideo = -1;
+    proxima = 0; detecoes = 0; tempos = []; mediaMs = 0;
+    quadro();
+}
+
+function novoResultado() {
+    resultado = { prints: [], errosVistos: new Set(), limpoVisto: false, modo, esporte, movimento: movimento.nome, quando: Date.now() };
+    inicioMs = performance.now();
 }
 
 function contador(n) {
@@ -298,52 +456,172 @@ function contador(n) {
     el.textContent = n || "";
 }
 
-function parar(analisar) {
+/* =================== Vídeo gravado =================== */
+
+function duracaoDoArquivo(url) {
+    return new Promise((ok, falha) => {
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.muted = true;
+        v.onloadedmetadata = () => ok(v.duration);
+        v.onerror = () => falha(new Error("Não consegui abrir esse vídeo. Tente gravar de novo ou outro arquivo (MP4)."));
+        v.src = url;
+    });
+}
+
+async function analisarArquivo(arquivo) {
+    if (rodando || contagemTimer) return;
+    if (preparando || !exDef) return estado("Espere o Vandinho terminar de preparar a correção.", "alerta");
+    if (!/^video\//.test(arquivo.type || "video/")) return estado("Escolha um arquivo de vídeo.", "alerta");
+    const url = URL.createObjectURL(arquivo);
+    try {
+        const dur = await duracaoDoArquivo(url);
+        if (!isFinite(dur) || dur > MAX_SEG + 0.5) {
+            URL.revokeObjectURL(url);
+            return estado(`O vídeo tem ${isFinite(dur) ? Math.round(dur) + " segundos" : "duração desconhecida"}. O limite é ${MAX_SEG} segundos: corte o vídeo ou grave de novo.`, "alerta");
+        }
+        estado("Carregando o detector de movimento...", "info");
+        await carregarMediaPipe();
+    } catch (e) {
+        URL.revokeObjectURL(url);
+        return estado(e.message || "Não consegui carregar o detector. Confira a internet e tente de novo.", "alerta");
+    }
+    desligarCamera();
+    const v = $("po-video");
+    v.srcObject = null;
+    v.src = url;
+    v.loop = false;
+    v.muted = true;
+    $("po-palco").classList.remove("espelho");
+    await new Promise((ok) => { if (v.readyState >= 1) ok(); else v.onloadedmetadata = () => ok(); });
+    prepararCompositor(v.videoWidth || 640, v.videoHeight || 480, false);
+    comecarAnalise();
+    $("po-progresso").hidden = false;
+    estado("Analisando o vídeo...", "info");
+    iniciarGravacao();
+    v.onended = () => { if (rodando) parar(true); };
+    try { await v.play(); }
+    catch { parar(false); estado("Não consegui reproduzir esse vídeo neste navegador. Tente gravar de novo.", "alerta"); }
+}
+
+/* =================== Fim da análise =================== */
+
+async function parar(analisar) {
+    const estavaGravando = !!comp.rec;
     rodando = false;
     cancelAnimationFrame(raf);
     clearInterval(contagemTimer);
     contagemTimer = 0;
     contador(0);
+    const videoBlob = estavaGravando ? await pararGravacao() : comp.partes.length ? new Blob(comp.partes, { type: comp.tipo.split(";")[0] }) : null;
+    comp.partes = [];
     desligarCamera();
+    const v = $("po-video");
+    if (v.src) { URL.revokeObjectURL(v.src); v.removeAttribute("src"); v.load(); }
     manterTelaAcesa(false);
     $("po-palco").hidden = true;
+    $("po-progresso").hidden = true;
     $("view-postura").classList.remove("po-rodando");
     mostrarBotao(true);
     $("po-iniciar").disabled = false;
     $("po-iniciar").innerHTML = '<i class="fa-solid fa-play"></i> Começar';
     if (!analisar || !sessao) { estado("", ""); return; }
-    resumo = sessao.resumo();
+    const resumo = sessao.resumo();
     sessao = null;
+    if (!resultado.prints.length && comp.canvas) capturarPrint("Final do vídeo");
+    Object.assign(resultado, { resumo, videoBlob, titulo: `${ESPORTES[esporte].nome}: ${movimento.nome}` });
     mostrarResultado(resumo);
     const vazio = resumo.repeticoes === 0 || resumo.tempoTotalSeg === 0 || resumo.analise === "não concluída";
-    if (vazio) return estado("Não deu para medir nada nesta série. Confira a dica de posição da câmera e tente de novo.", "alerta");
-    estado("", "");
-    falar(textoFinal(resumo), true);
-    analisarComVandinho();
+    if (vazio) estado("Não deu para medir o movimento. Confira a dica de posição da câmera e tente de novo.", "alerta");
+    else { estado("", ""); falar(textoFinal(resumo), true); }
+    finalizar(resultado, vazio);
 }
 
-// O Vandinho comenta a série (a resposta aparece no resultado e fica na conversa)
-async function analisarComVandinho() {
+// Depois da análise: Vandinho comenta, gera o PDF e salva vídeo + PDF por 30 dias
+async function finalizar(res, vazio) {
+    if (res.videoBlob) {
+        res.videoUrl = URL.createObjectURL(res.videoBlob);
+        $("po-arquivos").hidden = false;
+        $("po-ver-video").hidden = false;
+    } else $("po-ver-video").hidden = true;
+    $("po-arquivos").hidden = false;
+    $("po-baixar-pdf").hidden = true;
+    $("po-ouvir").hidden = true;
+    $("po-salvo").textContent = "Preparando o relatório...";
+    const envioVideo = res.videoBlob ? enviarArquivo(res.videoBlob, res.videoBlob.type).catch((e) => ({ erro: e.message })) : Promise.resolve(null);
+
+    if (!vazio) res.analise = await analisarComVandinho(res.resumo);
+    res.expiraEm = Date.now() + DIAS * 86400000;
+    res.pdfBlob = gerarRelatorio({
+        nome: ctx.nome(), esporte: ESPORTES[esporte].nome, movimento: res.movimento, modo: res.modo, quando: res.quando,
+        resumo: res.resumo, analise: res.analise, prints: res.prints, expiraEm: res.videoBlob ? res.expiraEm : null
+    });
+    const nomePdf = `vandinho-${esporte}-${new Date(res.quando).toISOString().slice(0, 10)}.pdf`;
+    $("po-baixar-pdf").href = URL.createObjectURL(res.pdfBlob);
+    $("po-baixar-pdf").download = nomePdf;
+    $("po-baixar-pdf").hidden = false;
+    $("po-ouvir").hidden = !res.analise;
+    if (vazio) { $("po-salvo").textContent = ""; return; }
+
+    // Salva na plataforma (30 dias)
+    $("po-salvo").textContent = "Salvando o vídeo e o relatório na plataforma...";
+    try {
+        const [video, pdf] = await Promise.all([envioVideo, enviarArquivo(res.pdfBlob, "application/pdf")]);
+        if (video?.erro) throw new Error(video.erro);
+        const uid = usuarioAtual()?.uid;
+        if (!uid) throw new Error("Faça o login de novo.");
+        await salvarVideo(uid, {
+            url: video?.url || pdf.url, pdf: pdf.url, esporte, movimento: res.movimento, modo: res.modo,
+            duracaoSeg: res.resumo.duracaoSeg ?? null, repeticoes: res.resumo.repeticoes ?? null,
+            analise: res.analise ? res.analise.slice(0, 4000) : null, expiraEm: Math.min(video?.expiraEm || pdf.expiraEm, Date.now() + DIAS * 86400000)
+        });
+        const ate = new Date(res.expiraEm).toLocaleDateString("pt-BR");
+        $("po-salvo").textContent = (video ? "Vídeo e relatório salvos" : "Relatório salvo (o vídeo não pôde ser gravado neste navegador)") + ` até ${ate}. Veja em "Meus vídeos".`;
+        ctx.atualizarVideos?.();
+    } catch (e) {
+        $("po-salvo").textContent = "Não consegui salvar na plataforma: " + (e.message || "erro") + " O PDF continua disponível para baixar.";
+    }
+}
+
+async function enviarArquivo(blob, tipo) {
+    const user = usuarioAtual();
+    if (!user) throw new Error("Faça o login de novo.");
+    if (blob.size > 4.4 * 1024 * 1024) throw new Error("O arquivo ficou grande demais para salvar (máximo 4,4 MB).");
+    const r = await fetch("/api/video", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + (await user.getIdToken()), "Content-Type": "application/octet-stream", "X-Formato": tipo },
+        body: blob
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) throw new Error(d.erro || "Falha ao enviar o arquivo.");
+    return d;
+}
+
+// O Vandinho comenta (a resposta aparece no resultado, é falada e fica na conversa)
+async function analisarComVandinho(resumo) {
     const caixa = $("po-ia-txt");
     $("po-ia").hidden = false;
-    caixa.textContent = "Analisando a sua série...";
+    caixa.textContent = "Analisando...";
     caixa.classList.add("pensando");
-    definirContexto({ resumo, exercicio: { nome: resumo.exercicio } });
+    definirContexto({ resumo, exercicio: { nome: movimento.nome }, esporte });
     try {
         const r = await perguntarVandinho("", { analisarSerie: true });
         caixa.textContent = r || "Não consegui analisar agora.";
         if (r && voz) falarTexto(r);
+        return r || "";
     } catch (e) {
         caixa.textContent = e.message || "Não consegui analisar agora.";
+        return "";
     } finally {
         caixa.classList.remove("pensando");
     }
 }
 
 function textoFinal(r) {
+    if (r.passosPorMinuto) return `${r.passosPorMinuto} passos por minuto.`;
     if (r.repeticoes != null && r.articulacaoPrincipal) return r.repeticoes + (r.repeticoes === 1 ? " repetição" : " repetições") + ".";
     if (r.repeticoes != null) return r.repeticoes + (r.repeticoes === 1 ? " repetição" : " repetições") + ", " + r.repeticoesSemErro + " sem erro.";
-    if (r.tempoTotalSeg != null) return r.tempoTotalSeg + " segundos de prancha, " + r.tempoEmBoaPosicaoSeg + " em boa posição.";
+    if (r.tempoTotalSeg != null) return r.tempoTotalSeg + " segundos, " + r.tempoEmBoaPosicaoSeg + " em boa posição.";
     return "Análise pronta.";
 }
 
@@ -353,46 +631,56 @@ function quadro() {
     if (!rodando) return;
     raf = requestAnimationFrame(quadro);
     const v = $("po-video");
-    if (v.readyState < 2 || v.currentTime === tempoVideo || !landmarker) return;
+    if (v.readyState < 2 || !landmarker) return;
+    if (v.duration && isFinite(v.duration) && modo === "gravado") $("po-progresso-barra").style.width = Math.min(100, (v.currentTime / v.duration) * 100) + "%";
     const agora = performance.now();
-    if (agora < proxima) return; // dá tempo para a tela e o vídeo respirarem
-    tempoVideo = v.currentTime;
-    let pontos = null;
-    try { pontos = landmarker.detectForVideo(v, agora).landmarks?.[0] || null; }
-    catch (e) { console.warn("pose:", e); return; }
-    const gasto = performance.now() - agora;
-    // Mediana das últimas 9 (uma detecção lenta de vez em quando não derruba o ritmo).
-    // Antes era uma média que "lembrava" da 1ª detecção (lenta, de preparo) por muito tempo e deixava
-    // o reconhecimento em ~1 vez por segundo.
-    if (detecoes >= AQUECIMENTO) {
-        tempos.push(gasto);
-        if (tempos.length > 9) tempos.shift();
-        mediaMs = [...tempos].sort((a, b) => a - b)[Math.floor(tempos.length / 2)];
+    const novoQuadro = v.currentTime !== tempoVideo;
+    if (novoQuadro && agora >= proxima) {
+        tempoVideo = v.currentTime;
+        let pontos = null;
+        try { pontos = landmarker.detectForVideo(v, agora).landmarks?.[0] || null; }
+        catch (e) { console.warn("pose:", e); return; }
+        const gasto = performance.now() - agora;
+        if (detecoes >= AQUECIMENTO) {
+            tempos.push(gasto);
+            if (tempos.length > 9) tempos.shift();
+            mediaMs = [...tempos].sort((a, b) => a - b)[Math.floor(tempos.length / 2)];
+        }
+        proxima = agora + Math.max(INTERVALO_MIN, mediaMs * FOLGA);
+        if (++detecoes === 60) {
+            console.info("Detecção em ~" + Math.round(mediaMs) + " ms");
+            if (mediaMs > 120 && !avisouLento) { avisouLento = true; ctx.aviso("Seu celular está processando devagar. Feche outros apps para a correção ficar mais rápida."); }
+        }
+        const r = sessao.processar(pontos, v.videoWidth, v.videoHeight, agora);
+        ultimo = { pontos, r };
+        desenhar(pontos, r, v.videoWidth, v.videoHeight);
+        compor(v); // antes dos prints, para o print já mostrar o erro deste quadro
+        if (!contagemTimer) {
+            painel(r);
+            momentos(r);
+            if (r.status === "pronto") { rodando = false; setTimeout(() => parar(true), 300); }
+        }
+        return;
     }
-    proxima = agora + Math.max(INTERVALO_MIN, mediaMs * FOLGA);
-    if (++detecoes === 60) {
-        console.info("Postura: detecção em ~" + Math.round(mediaMs) + " ms (" + Math.round(1000 / Math.max(INTERVALO_MIN, mediaMs * FOLGA)) + " por segundo)");
-        if (mediaMs > 120 && !avisouLento) { avisouLento = true; ctx.aviso("Seu celular está processando devagar. Feche outros apps para a correção ficar mais rápida."); }
-    }
-    const r = sessao.processar(pontos, v.videoWidth, v.videoHeight, agora);
-    desenhar(pontos, r, v.videoWidth, v.videoHeight);
-    if (contagemTimer) return; // ainda se posicionando: só mostra o esqueleto
-    painel(r);
-    if (r.status === "pronto") {
-        rodando = false;
-        setTimeout(() => parar(true), 300);
-    }
+    if (novoQuadro) compor(v);
 }
 
-function desenhar(pontos, r, w, h) {
-    const c = $("po-canvas");
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const g = c.getContext("2d");
-    g.clearRect(0, 0, w, h);
-    if (!pontos) return;
-    const lado = sessao.lado;
-    const comErro = new Set((r.erros || []).flatMap((e) => e.pontos.map((n) => (n in P ? P[n] : P[n + lado]))));
-    const cor = r.status !== "ok" && r.status !== "pronto" ? "rgba(250, 204, 21, .9)" : r.erros?.length ? "rgba(239, 68, 68, .95)" : "rgba(34, 197, 94, .95)";
+// Prints automáticos: cada erro novo, a primeira repetição limpa e marcos do tempo
+function momentos(r) {
+    if (!resultado || r.status !== "ok" && r.status !== "pronto") return;
+    for (const e of r.erros || []) {
+        if (!resultado.errosVistos.has(e.id)) { resultado.errosVistos.add(e.id); capturarPrint("Atenção: " + e.texto); }
+    }
+    if (r.repFeita && !r.repFeita.erros.length && !resultado.limpoVisto) { resultado.limpoVisto = true; capturarPrint(`Repetição ${r.repFeita.n}: execução correta`); }
+    if (r.repFeita?.erros.includes("curta") && !resultado.errosVistos.has("curta")) { resultado.errosVistos.add("curta"); capturarPrint(exDef.curta || "Amplitude curta"); }
+    if (r.tempo && r.tempo.bom >= 3 && !resultado.limpoVisto) { resultado.limpoVisto = true; capturarPrint("Boa posição mantida"); }
+    if (r.status === "pronto" && r.analise) capturarPrint("Análise da postura");
+}
+
+function esqueleto(g, pontos, r, w, h) {
+    const lado = sessao?.lado || "E";
+    const comErro = new Set((r.erros || []).flatMap((e) => (e.pontos || []).map((n) => (n in P ? P[n] : P[n + lado]))));
+    const cor = r.status && r.status !== "ok" && r.status !== "pronto" ? "rgba(250, 204, 21, .9)" : r.erros?.length ? "rgba(239, 68, 68, .95)" : "rgba(34, 197, 94, .95)";
     const xy = (p) => [p.x * w, p.y * h];
     g.lineWidth = Math.max(3, w / 160);
     g.lineCap = "round";
@@ -403,7 +691,7 @@ function desenhar(pontos, r, w, h) {
         g.beginPath(); g.moveTo(...xy(pa)); g.lineTo(...xy(pb)); g.stroke();
     }
     pontos.forEach((p, i) => {
-        if (i < 11 && i !== 0) return; // rosto: só o nariz
+        if (i < 11 && i !== 0) return;
         if ((p.visibility ?? 1) < 0.4) return;
         const erro = comErro.has(i);
         g.fillStyle = erro ? "#ef4444" : "#fff";
@@ -411,18 +699,25 @@ function desenhar(pontos, r, w, h) {
     });
 }
 
+function desenhar(pontos, r, w, h) {
+    const c = $("po-canvas");
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, w, h);
+    if (pontos) esqueleto(g, pontos, r, w, h);
+}
+
 let ultimaMsg = "";
 function painel(r) {
-    const ex = exAtual();
+    const ex = exDef;
     const contaReps = ex.tipo === "reps" || ex.tipo === "livre";
     $("po-reps").textContent = contaReps ? r.reps ?? 0 : ex.tipo === "tempo" ? Math.floor(r.tempo?.total || 0) + " s" : "—";
-    $("po-reps-rotulo").textContent = contaReps ? "repetições" : ex.tipo === "tempo" ? "na prancha" : "postura";
+    $("po-reps-rotulo").textContent = contaReps ? "repetições" : ex.tipo === "tempo" ? "no tempo" : "postura";
     $("po-extra").textContent = ex.tipo === "livre" ? (r.articulacao || "")
         : ex.tipo === "reps" && r.valor != null ? "ângulo " + r.valor + "°"
         : ex.tipo === "tempo" && r.tempo ? Math.floor(r.tempo.bom) + " s em boa posição" : "";
     const tipo = r.status !== "ok" ? "alerta" : r.erros?.length ? "erro" : "ok";
     estado(r.mensagem, tipo, true);
-
     // Voz: número da repetição, erros novos e avisos de posição (sem falar demais)
     if (r.repFeita) {
         falar(r.repFeita.erros.includes("curta") ? ex.curta : r.repFeita.erros.length && r.erros?.[0] ? r.erros[0].texto : String(r.repFeita.n), true);
@@ -452,22 +747,22 @@ function falar(texto, prioridade = false, intervalo = 4000) {
     const u = new SpeechSynthesisUtterance(texto);
     u.lang = "pt-BR";
     u.rate = 1.08;
-    const v = speechSynthesis.getVoices().find((x) => /^pt(-|_)BR/i.test(x.lang));
-    if (v) u.voice = v;
+    const vz = speechSynthesis.getVoices().find((x) => /^pt(-|_)BR/i.test(x.lang));
+    if (vz) u.voice = vz;
     speechSynthesis.speak(u);
     fala = { texto, quando: agora };
 }
 
-/* =================== Resultado da série =================== */
+/* =================== Resultado =================== */
 
 function mostrarResultado(r) {
-    const caixa = $("po-resultado");
     const linhas = [];
     const item = (rotulo, valor) => linhas.push([rotulo, valor]);
     if (r.repeticoes != null) {
         item("Repetições", r.repeticoes);
         item("Sem erro", r.repeticoesSemErro);
-        if (r.amplitude) item(r.articulacaoPrincipal ? "Amplitude média" : "Amplitude (média)", r.amplitude.media + "°");
+        if (r.passosPorMinuto) item("Passos/min", r.passosPorMinuto);
+        else if (r.amplitude) item("Amplitude média", r.amplitude.media + "°");
     } else if (r.tempoTotalSeg != null) {
         item("Tempo total", r.tempoTotalSeg + " s");
         item("Em boa posição", r.tempoEmBoaPosicaoSeg + " s");
@@ -482,11 +777,10 @@ function mostrarResultado(r) {
         return d;
     }));
     grade.hidden = !linhas.length;
-    const lista = $("po-res-lista");
     const itens = Array.isArray(r.analise) ? r.analise.map((t) => ({ ok: t.startsWith("OK"), texto: t.replace(/^(OK|Atenção): /, "") }))
         : (r.erros || []).map((e) => ({ ok: false, texto: e.texto + (e.emQuantasRepeticoes ? " — em " + e.emQuantasRepeticoes + " de " + r.repeticoes : e.segundos ? " — " + e.segundos + " s" : "") }));
     if (!itens.length && (r.repeticoes || r.tempoTotalSeg)) itens.push({ ok: true, texto: "Nenhum erro detectado. Execução limpa!" });
-    lista.replaceChildren(...itens.map((i) => {
+    $("po-res-lista").replaceChildren(...itens.map((i) => {
         const li = document.createElement("li");
         li.className = i.ok ? "ok" : "erro";
         const ic = document.createElement("i");
@@ -494,6 +788,72 @@ function mostrarResultado(r) {
         li.append(ic, " " + i.texto);
         return li;
     }));
-    $("po-res-titulo").textContent = r.exercicio;
-    caixa.hidden = false;
+    $("po-res-titulo").textContent = `${ESPORTES[esporte].nome}: ${movimento.nome}`;
+    $("po-ia").hidden = true;
+    $("po-arquivos").hidden = true;
+    $("po-resultado").hidden = false;
+}
+
+/* =================== Player e Meus vídeos =================== */
+
+function abrirPlayer(url, legenda) {
+    $("player-video").src = url;
+    $("player-legenda").textContent = legenda || "";
+    $("player").hidden = false;
+    $("player-video").play().catch(() => {});
+}
+
+function fecharPlayer() {
+    $("player-video").pause();
+    $("player-video").removeAttribute("src");
+    $("player-video").load();
+    $("player").hidden = true;
+}
+
+let videos = [];
+export async function desenharMeusVideos() {
+    const uid = usuarioAtual()?.uid;
+    const lista = $("meus-videos");
+    if (!uid) return;
+    try { videos = await listarVideos(uid); }
+    catch (e) { lista.innerHTML = '<li class="muted">Não consegui carregar os vídeos agora.</li>'; return; }
+    $("meus-videos-bloco").hidden = !videos.length;
+    lista.replaceChildren(...videos.map((v) => {
+        const li = document.createElement("li");
+        const dias = Math.max(0, Math.ceil((v.expiraEm - Date.now()) / 86400000));
+        const quando = v.criadoEm ? new Date(v.criadoEm).toLocaleDateString("pt-BR") : "";
+        const info = document.createElement("div");
+        const t = document.createElement("strong");
+        t.textContent = `${ESPORTES[v.esporte]?.nome || ""}: ${v.movimento}`;
+        const s = document.createElement("small");
+        s.textContent = `${v.modo === "gravado" ? "Vídeo gravado" : "Ao vivo"} · ${quando}${v.repeticoes != null ? " · " + v.repeticoes + " rep." : ""} · apaga em ${dias} dia${dias === 1 ? "" : "s"}`;
+        info.append(t, s);
+        const acoes = document.createElement("div");
+        acoes.className = "mv-acoes";
+        const ehVideo = v.url && v.url !== v.pdf;
+        acoes.innerHTML = (ehVideo ? `<button type="button" data-acao="ver" data-id="${v.id}" aria-label="Assistir"><i class="fa-solid fa-circle-play"></i></button>` : "")
+            + (v.pdf ? `<a href="${encodeURI(v.pdf)}" target="_blank" rel="noopener" aria-label="Abrir o PDF"><i class="fa-solid fa-file-pdf"></i></a>` : "")
+            + `<button type="button" data-acao="apagar" data-id="${v.id}" aria-label="Apagar"><i class="fa-solid fa-trash"></i></button>`;
+        li.append(info, acoes);
+        return li;
+    }));
+}
+
+async function cliqueMeusVideos(e) {
+    const b = e.target.closest("button[data-acao]");
+    if (!b) return;
+    const v = videos.find((x) => x.id === b.dataset.id);
+    if (!v) return;
+    if (b.dataset.acao === "ver") return abrirPlayer(v.url, `${ESPORTES[v.esporte]?.nome}: ${v.movimento}`);
+    if (!confirm("Apagar este vídeo e o relatório? Não dá para desfazer.")) return;
+    b.disabled = true;
+    try {
+        const user = usuarioAtual();
+        const token = await user.getIdToken();
+        for (const url of new Set([v.url, v.pdf].filter(Boolean))) {
+            await fetch("/api/video?url=" + encodeURIComponent(url), { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+        }
+        await apagarVideoDoBanco(user.uid, v.id);
+        desenharMeusVideos();
+    } catch { b.disabled = false; ctx.aviso("Não consegui apagar agora."); }
 }

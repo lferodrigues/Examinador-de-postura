@@ -2,11 +2,12 @@
 // As respostas vêm de /api/vandinho (IA da GroqCloud). A conversa fica só nesta aba (sessionStorage).
 //
 //   iniciarVandinho({ nome })                     monta o botão e o chat (uma vez)
-//   definirContexto({ exercicio, resumo })        exercício escolhido / última série medida pela câmera
+//   definirContexto({ esporte, exercicio, resumo }) esporte e movimento escolhidos / última análise da câmera
 //   abrirVandinho(pergunta?)  fecharVandinho()  mostrarBotao(true|false)  limparVandinho()
 //   perguntarVandinho(texto, { analisarSerie })   manda a pergunta e devolve a resposta (texto)
-//   buscarRegra({ nome })                         regra de correção pela câmera de qualquer exercício
-import { usuarioAtual } from "./firebase.js?v=2";
+//   buscarRegra({ nome }, esporte)                regra de correção pela câmera de qualquer movimento
+import { usuarioAtual } from "./firebase.js?v=3";
+import { ESPORTES } from "./esportes.js?v=1";
 
 const API = "/api/vandinho";
 export const FOTO = "./assets/img/vandinho.svg";
@@ -15,7 +16,7 @@ const MAX_HISTORICO = 10;
 let iniciado = false;
 let nomeUsuario = "";
 let historico = [];       // [{ role: "user" | "assistant", content }]
-let contexto = { exercicio: null, resumo: null };
+let contexto = { exercicio: null, resumo: null, esporte: null };
 let enviando = false;
 let el = {};
 
@@ -91,15 +92,17 @@ export function iniciarVandinho({ nome }) {
 function desenharLista() {
     el.lista.replaceChildren();
     const nome = primeiro(nomeUsuario);
-    balao("assistant", `Fala${nome ? ", " + nome : ""}! Eu sou o Vandinho, o seu personal. Escolha um exercício, apoie o celular e eu corrijo a sua execução pela câmera. Também pode me perguntar qualquer coisa sobre treino aqui.`, { semAudio: true });
+    balao("assistant", `Fala${nome ? ", " + nome : ""}! Eu sou o Vandinho, o seu personal. Escolha o esporte e o movimento, e eu corrijo a sua técnica pela câmera, ao vivo ou num vídeo de até 30 segundos. Também pode me perguntar qualquer coisa sobre o seu esporte aqui.`, { semAudio: true });
     historico.filter((m) => !(m.role === "user" && m.content.startsWith("["))).forEach((m) => balao(m.role, m.content));
 }
 
 function desenharSugestoes() {
     const ex = contexto.exercicio?.nome;
+    const esp = ESPORTES[contexto.esporte]?.nome;
     const lista = ex
-        ? ["Como faço " + ex + " certo?", "Quais os erros mais comuns neste exercício?", "Onde ponho o celular para filmar?"]
-        : ["Como aquecer antes do treino?", "Como respirar durante a série?", "Dica para melhorar o agachamento"];
+        ? ["Como faço " + ex + " certo?", "Quais os erros mais comuns neste movimento?", "Onde ponho o celular para filmar?"]
+        : esp ? ["Como aquecer para " + esp.toLowerCase() + "?", "Quais as regras atuais do " + esp.toLowerCase() + "?", "Um educativo para melhorar a técnica"]
+        : ["Como aquecer antes do treino?", "Como respirar durante a série?", "Qual esporte combina comigo?"];
     $("vd-sugestoes").replaceChildren(...lista.map((t) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -138,17 +141,18 @@ export function mostrarBotao(ver) {
 export function limparVandinho() {
     try { sessionStorage.removeItem(chaveHistorico()); } catch { /* sem armazenamento */ }
     historico = [];
-    contexto = { exercicio: null, resumo: null };
+    contexto = { exercicio: null, resumo: null, esporte: null };
     if (iniciado) { fecharVandinho(); desenharLista(); definirContexto({}); }
 }
 
 export function definirContexto(c) {
+    if ("esporte" in c) contexto.esporte = ESPORTES[c.esporte] ? c.esporte : null;
     if ("exercicio" in c) contexto.exercicio = c.exercicio?.nome ? { nome: String(c.exercicio.nome).slice(0, 120) } : null;
     if ("resumo" in c) contexto.resumo = c.resumo || null;
     if (!iniciado) return;
     const ex = contexto.exercicio;
     $("vd-contexto").hidden = !ex;
-    $("vd-contexto-txt").textContent = ex ? "Falando sobre: " + ex.nome : "";
+    $("vd-contexto-txt").textContent = ex ? "Falando sobre: " + [ESPORTES[contexto.esporte]?.nome, ex.nome].filter(Boolean).join(" · ") : "";
     desenharSugestoes();
 }
 
@@ -197,7 +201,7 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
     pensando.classList.add("pensando");
     try {
         const d = await chamarApi({
-            pergunta: texto, analisarSerie, exercicio: contexto.exercicio, resumo: contexto.resumo,
+            pergunta: texto, analisarSerie, esporte: contexto.esporte, exercicio: contexto.exercicio, resumo: contexto.resumo,
             historico: historico.slice(-MAX_HISTORICO)
         });
         pensando.remove();
@@ -217,10 +221,10 @@ export async function perguntarVandinho(texto, { analisarSerie = false } = {}) {
 }
 
 // Regra de correção pela câmera de qualquer exercício (montada pela IA no servidor; guardada no aparelho)
-export async function buscarRegra(exercicio) {
-    const chave = "vd-regra-v1-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-");
+export async function buscarRegra(exercicio, esporte = contexto.esporte) {
+    const chave = "vd-regra-v2-" + (esporte || "") + "-" + semAcento(exercicio.nome).replace(/[^a-z0-9]+/g, "-");
     try { const g = JSON.parse(localStorage.getItem(chave) || "null"); if (g?.movimento || g?.checagens) return g; } catch { /* sem armazenamento */ }
-    const d = await chamarApi({ acao: "regra", exercicio: { nome: exercicio.nome } });
+    const d = await chamarApi({ acao: "regra", esporte, exercicio: { nome: exercicio.nome } });
     if (!d.regra) throw new Error("Não consegui preparar a correção deste exercício.");
     try { localStorage.setItem(chave, JSON.stringify(d.regra)); } catch { /* sem armazenamento */ }
     return d.regra;
