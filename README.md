@@ -18,7 +18,7 @@ App web que usa a **câmera do celular** para corrigir a execução dos moviment
 - **Histórico e evolução:** cada análise fica guardada no sistema. Na próxima vez que a pessoa fizer o mesmo movimento, o app compara com o teste anterior e mostra a evolução na tela, o Vandinho comenta o que melhorou e o que piorou, e o PDF traz a tabela **antes × agora** e o gráfico dos últimos testes.
 - O Vandinho tem uma **base de conhecimento de cada esporte** (técnica, erros comuns e regras atuais de competição) e responde dúvidas no chat.
 - **App instalável (PWA):** dá para instalar na tela inicial do celular (Android e iPhone) e do computador. Abre em tela cheia, com ícone próprio e atalhos para os esportes.
-- Login com **e-mail e senha**, **Google** e **Apple** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento, **foto em WebP**, tipo de conta e CPF.
+- Login com **e-mail e senha** e **Google** (Firebase Authentication). Perfil no **Realtime Database**: nome, e-mail, WhatsApp, data de nascimento, **foto em WebP**, tipo de conta e CPF.
 
 ## Como funciona
 
@@ -164,7 +164,6 @@ O app usa o projeto **vandinho-personal-trainner-ia**. A configuração já est�
 1. **Authentication → Sign-in method**, ative:
    - **E-mail/senha**.
    - **Google**: só ativar e escolher o e-mail de suporte.
-   - **Apple**: exige conta paga no [Apple Developer](https://developer.apple.com). Lá, crie um **Services ID** com "Sign in with Apple", cadastre o domínio `vandinho-personal-trainner-ia.firebaseapp.com` e a URL de retorno `https://vandinho-personal-trainner-ia.firebaseapp.com/__/auth/handler`, e crie uma **chave** para Sign in with Apple. Depois cole no Firebase o Services ID, o Team ID, o Key ID e a chave privada.
 2. **Authentication → Configurações → Domínios autorizados**: adicione o domínio da Vercel e o seu domínio próprio, se tiver.
 3. Opcional: em **Authentication → Modelos**, mude o idioma dos e-mails para português.
 

@@ -1,11 +1,11 @@
-// Firebase: Authentication (e-mail e senha, Google, Apple) e Analytics.
+// Firebase: Authentication (e-mail e senha e Google) e Analytics.
 // A configuração abaixo é PÚBLICA (o Firebase foi feito para ela ficar no navegador); a proteção vem dos
 // "Domínios autorizados" do Authentication e, para a IA, da conferência do login em api/vandinho.js.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile,
     sendEmailVerification, sendPasswordResetEmail, signInWithPopup, signInWithRedirect, getRedirectResult,
-    GoogleAuthProvider, OAuthProvider, signOut, browserLocalPersistence, setPersistence
+    GoogleAuthProvider, signOut, browserLocalPersistence, setPersistence
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 // Projeto Firebase: vandinho-personal-trainner-ia
@@ -63,18 +63,10 @@ export async function recarregarUsuario() {
     return auth.currentUser;
 }
 
-// Google ou Apple: janela (popup); se o navegador bloquear, vai pela página do provedor (redirect)
-export async function entrarComProvedor(nome) {
-    let provedor;
-    if (nome === "apple") {
-        provedor = new OAuthProvider("apple.com");
-        provedor.addScope("email");
-        provedor.addScope("name");
-        provedor.setCustomParameters({ locale: "pt_BR" });
-    } else {
-        provedor = new GoogleAuthProvider();
-        provedor.setCustomParameters({ prompt: "select_account" });
-    }
+// Google: janela (popup); se o navegador bloquear, vai pela página do Google (redirect)
+export async function entrarComProvedor() {
+    const provedor = new GoogleAuthProvider();
+    provedor.setCustomParameters({ prompt: "select_account" });
     try {
         return await signInWithPopup(auth, provedor);
     } catch (e) {
@@ -85,7 +77,7 @@ export async function entrarComProvedor(nome) {
     }
 }
 
-// Quem entrou com e-mail e senha precisa confirmar o e-mail; Google e Apple já vêm confirmados
+// Quem entrou com e-mail e senha precisa confirmar o e-mail; o Google já vem confirmado
 export function precisaConfirmarEmail(user) {
     if (!user || user.emailVerified) return false;
     return user.providerData.every((p) => p.providerId === "password");
@@ -109,7 +101,7 @@ export function mensagemDeErro(e) {
         "auth/network-request-failed": "Sem conexão. Confira a internet e tente de novo.",
         "auth/popup-closed-by-user": "A janela de login foi fechada antes de terminar.",
         "auth/cancelled-popup-request": "",
-        "auth/account-exists-with-different-credential": "Este e-mail já está cadastrado com outro jeito de entrar (Google, Apple ou senha). Entre pelo jeito que você usou antes.",
+        "auth/account-exists-with-different-credential": "Este e-mail já está cadastrado com outro jeito de entrar (Google ou senha). Entre pelo jeito que você usou antes.",
         "auth/operation-not-allowed": "Este jeito de entrar ainda não foi ativado no Firebase.",
         "auth/unauthorized-domain": "Este endereço não está autorizado no Firebase (Authentication > Configurações > Domínios autorizados).",
         "auth/invalid-action-code": "O link expirou ou já foi usado. Peça outro."

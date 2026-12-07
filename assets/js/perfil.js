@@ -4,7 +4,7 @@
 //   usuarios/{uid}/esporte  último esporte escolhido
 //   usuarios/{uid}/videos/{id}  { url, pdf, esporte, movimento, modo, duracaoSeg, repeticoes, analise, criadoEm, expiraEm }
 // A foto é guardada no próprio perfil, já em WebP 256 × 256 (sem Storage, que exige plano pago).
-import { appFirebase, usuarioAtual } from "./firebase.js?v=3";
+import { appFirebase, usuarioAtual } from "./firebase.js?v=4";
 import { FOTO_PREFIXO, FOTO_MAX } from "./perfil-util.js?v=2";
 import {
     escritasPerfil, escritasNovoAlunoDoProfessor, escritasNovaFichaDoAluno, escritasAssumirFicha, escritasPedido,
@@ -283,7 +283,7 @@ export async function fotoDoArquivo(arquivo) {
     finally { URL.revokeObjectURL(url); }
 }
 
-// Foto do Google/Apple (quando o provedor libera a imagem para o site); se não der, volta null
+// Foto do Google (quando o provedor libera a imagem para o site); se não der, volta null
 export async function fotoDaUrl(url) {
     if (!url) return null;
     try {

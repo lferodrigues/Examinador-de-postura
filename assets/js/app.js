@@ -1,14 +1,14 @@
-// Entrada do app: login (e-mail e senha, Google, Apple), cadastro, recuperação de senha,
+// Entrada do app: login (e-mail e senha ou Google), cadastro, recuperação de senha,
 // confirmação de e-mail, perfil (foto em WebP, WhatsApp, nascimento; Firestore usuarios/{uid})
 // e, depois do login, a escolha do esporte e o Vandinho (câmera ao vivo ou vídeo gravado) com o chat.
 import {
     iniciarFirebase, aoMudarUsuario, entrarComEmail, cadastrar, enviarNovaSenha, entrarComProvedor, reenviarConfirmacao,
     recarregarUsuario, precisaConfirmarEmail, mensagemDeErro, sair, resultadoDoRedirecionamento
-} from "./firebase.js?v=3";
-import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=4";
-import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=5";
-import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=4";
-import { configurarFichas, entrarNasFichas, sairDasFichas, prontoParaTreinar, alunoAtual, ehProfessor } from "./alunos.js?v=1";
+} from "./firebase.js?v=4";
+import { iniciarVandinho, limparVandinho, definirContexto } from "./vandinho.js?v=5";
+import { configurarPostura, pararPostura, abrirEsporte, desenharMeusVideos } from "./postura.js?v=6";
+import { carregarPerfil, salvarPerfil, fotoDoArquivo, fotoDaUrl, lerEsporte, salvarEsporte } from "./perfil.js?v=5";
+import { configurarFichas, entrarNasFichas, sairDasFichas, prontoParaTreinar, alunoAtual, ehProfessor } from "./alunos.js?v=2";
 import { cpfValido, soDigitos, mascararCpf, formatarCpf } from "./ficha.js?v=1";
 import { ESPORTES } from "./esportes.js?v=1";
 import { iniciarPwa } from "./pwa.js?v=1";
@@ -284,7 +284,7 @@ function mostrarFotoPerfil(foto) {
     $("perfil-foto-txt").textContent = foto ? "Trocar foto" : "Escolher foto";
 }
 
-// completar = true: primeiro acesso (Google/Apple ou perfil incompleto). false: "Meu perfil"
+// completar = true: primeiro acesso (Google ou perfil incompleto). false: "Meu perfil"
 async function abrirPerfil(completar) {
     const u = usuario;
     fotoPerfil = undefined;
@@ -303,7 +303,7 @@ async function abrirPerfil(completar) {
     $("perfil-cpf-nota").textContent = fixo ? "(não dá para mudar)" : "(liga a sua ficha à do professor ou à dos seus alunos)";
     $("perfil-cref").value = perfil?.cref || "";
     mostrarCampoCref("perfil");
-    if (!fixo && soDigitos($("cad-cpf").value).length === 11) { // veio do cadastro e entrou pelo Google/Apple
+    if (!fixo && soDigitos($("cad-cpf").value).length === 11) { // veio do cadastro e entrou pelo Google
         $("perfil-cpf").value = $("cad-cpf").value;
         document.querySelectorAll('input[name="perfil-tipo"]').forEach((r) => { r.checked = r.value === tipoMarcado("cad"); });
         $("perfil-cref").value = $("cad-cref").value;
@@ -312,7 +312,7 @@ async function abrirPerfil(completar) {
     if (completar && perfil && !perfil.cpf) $("perfil-sub").textContent = "Novo: diga se você é aluno ou professor e informe o seu CPF.";
     mostrarFotoPerfil(perfil?.foto || null);
     mostrar("perfil");
-    // Primeiro acesso pelo Google/Apple: já traz a foto da conta, se o provedor liberar
+    // Primeiro acesso pelo Google: já traz a foto da conta, se o provedor liberar
     if (completar && !perfil?.foto && u.photoURL) {
         const foto = await fotoDaUrl(u.photoURL);
         if (foto && fotoPerfil === undefined && document.body.dataset.tela === "perfil") { fotoPerfil = foto; mostrarFotoPerfil(foto); }
